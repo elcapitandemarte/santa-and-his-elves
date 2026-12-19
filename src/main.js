@@ -4,6 +4,7 @@ import { buildVillage, BOUNDS } from './village.js';
 import { animate } from './characters.js';
 import { createWorkshop } from './workshop.js';
 import { createKitchen } from './kitchen.js';
+import { createSleigh } from './sleigh.js';
 import { unlock, startMusic, sfx } from './audio.js';
 import { talk, hideTalk, setPlace, setHint, setAction, runAction, hasAction, showPad, toast, addStars, progress, persist } from './ui.js';
 
@@ -25,8 +26,10 @@ const V = buildVillage();
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
 const workshop = createWorkshop({ reduce });
 const kitchen = createKitchen({ reduce });
+const sleigh = createSleigh({ reduce });
 const stationGames = {
   workshop: { game: workshop, exit: [0, 1.6], face: Math.PI, after: 'Hooray, the sleigh is packed! Go and tell <b>Santa</b>. He is standing by the big tree.' },
+  sleigh: { game: sleigh, exit: [-1.4, -1.4], face: Math.PI, after: 'What a ride! Every house on the street got its present. Santa must be so proud!' },
   kitchen: { game: kitchen, exit: [1.6, 0], face: Math.PI / 2, after: 'Mmm, I can smell those cookies from here! Go and tell <b>Santa</b> his snack is ready.' }
 };
 let active = null;
@@ -298,10 +301,11 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   workshop.resize();
   kitchen.resize();
+  sleigh.resize();
 });
 
 // Test hook: ?debug exposes internals for automated play-throughs.
-if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen };
+if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh };
 
 frame();
 // Wait for the game font so labels drawn on canvases use it.
