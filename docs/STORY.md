@@ -14,7 +14,7 @@
 - **Frosty Flake**: snowman guide and trivia host.
 
 ## Chapter flow (one station each)
-1. **Toy Workshop** (Tinsel): build toys by matching parts, painting, and wrapping. Teaches shapes, colours, counting.
+1. **Toy Workshop** (Tinsel): sorting puzzle. Sort toys by kind, presents by even or odd house number, then by the answer to the math fact on each tag (addition for 2nd grade up to division for 5th).
 2. **Mrs. Claus's Kitchen**: bake and decorate cookies, pour the milk, carry the plate to Santa without spilling.
 3. **Reindeer Stable** (Rudolph): feed each reindeer the food they like (carrots, oats, apples), brush and harness them.
 4. **Sleigh Delivery**: fly over a clay town at night, drop presents down the right chimneys, follow Rudolph's glowing nose through the fog.
@@ -23,4 +23,4 @@
 
 ## Notes
 - Every task is win-only: no failing, only "try again" with a hint.
-- Sessions short enough for ages 6 to 8 (each station about 3 to 5 minutes).
+- Audience is grades 2 to 5. Sessions short (each station about 3 to 5 minutes).

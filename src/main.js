@@ -31,9 +31,9 @@ const LINES = {
   frosty: () => progress.done.workshop
     ? "Wonderful work in the workshop! The <b>kitchen</b>, <b>stable</b> and <b>sleigh</b> will open in the next part of your adventure."
     : "Hi Pip! I'm Frosty. The blizzard put Christmas behind schedule! Follow the path north to the <b>Toy Workshop</b>, where the yellow circle glows.",
-  tinsel: () => progress.done.workshop ? 'Those were the best toys all year!' : 'Hello, Pip! The workbench is ready. <b>Step into the yellow circle</b> by the door and come inside!',
+  tinsel: () => progress.done.workshop ? 'That was the fastest sorting I have ever seen!' : 'Hello, Pip! The workbench is ready. <b>Step into the yellow circle</b> by the door and come inside!',
   santa: () => progress.done.workshop
-    ? 'Three toys, all wrapped? Ho ho ho! You are a <b>natural</b>, Pip!'
+    ? 'Every present sorted already? Ho ho ho! You are a <b>natural</b>, Pip!'
     : 'Ho ho ho! Hello, Pip! The toys come first. <b>Tinsel</b> is waiting for you at the workshop.',
   mrs: () => "I'm baking cookies for Santa's big night. My <b>kitchen</b> opens soon, and I'll need your help carrying the milk!",
   rudolph: () => "Hi Pip! My nose glows when I'm happy. The team is getting hungry, so come visit the <b>stable</b> soon!"
@@ -214,7 +214,7 @@ async function enterStation(s) {
       camera.position.copy(V.pip.position).add(camOff);
       await fadeTo(0);
       talking = true;
-      await talk('Frosty', 'Hooray, the toys are ready! Go and tell <b>Santa</b>. He is standing by the big tree.', ['Okay!']);
+      await talk('Frosty', 'Hooray, the presents are sorted! Go and tell <b>Santa</b>. He is standing by the big tree.', ['Okay!']);
       hideTalk();
       talking = null;
     });
@@ -282,6 +282,8 @@ addEventListener('resize', () => {
 if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop };
 
 frame();
+// Wait for the game font so labels drawn on canvases use it.
+await Promise.race([document.fonts.load('800 40px "Baloo 2"'), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
 title.hidden = false;
 const ld = document.getElementById('load');
 ld.style.opacity = 0;

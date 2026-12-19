@@ -1,6 +1,6 @@
 # Santa and His Elves
 
-A claymation-style Christmas game for kids ages 6 to 8, built with Three.js. You play Pip, a new elf, helping Santa, Mrs. Claus and Rudolph get Christmas ready before sunset.
+A claymation-style Christmas game for kids in grades 2 to 5, built with Three.js. You play Pip, a new elf, helping Santa, Mrs. Claus and Rudolph get Christmas ready before sunset.
 
 ## Play it locally
 
@@ -16,7 +16,7 @@ npm run build    # builds the game into dist/
 - `src/village.js`: the North Pole village layout and cast
 - `src/characters.js`: Santa, Mrs. Claus, elves, reindeer and Frosty, sculpted from clay shapes
 - `src/clay.js`: the clay look (fingerprint bump texture, lumpy hand-made geometry)
-- `src/workshop.js`: Toy Workshop mini-game (build and wrap three toys)
+- `src/workshop.js`: Toy Workshop sorting puzzle (sort toys by kind, presents by even or odd house number, and by math-fact answers, scaled to grades 2 to 5)
 - `src/audio.js`: sleigh-bell sounds, a music-box Jingle Bells, spoken narration
 - `src/ui.js`: speech bubbles, stars, buttons
 - `docs/STORY.md`: story outline and cast
@@ -24,7 +24,7 @@ npm run build    # builds the game into dist/
 
 ## Controls
 
-Arrow keys or WASD to walk, tap or click the snow to walk there, Space to talk or go in. In the workshop, tap a piece or press 1 to 6.
+Arrow keys or WASD to walk, tap or click the snow to walk there, Space to talk or go in. In the workshop, tap a crate or press its number key.
 
 ## Roadmap
 
