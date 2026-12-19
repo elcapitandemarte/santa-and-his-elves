@@ -31,9 +31,9 @@ const LINES = {
   frosty: () => progress.done.workshop
     ? "Wonderful work in the workshop! The <b>kitchen</b>, <b>stable</b> and <b>sleigh</b> will open in the next part of your adventure."
     : "Hi Pip! I'm Frosty. The blizzard put Christmas behind schedule! Follow the path north to the <b>Toy Workshop</b>, where the yellow circle glows.",
-  tinsel: () => progress.done.workshop ? 'That was the fastest sorting I have ever seen!' : 'Hello, Pip! The workbench is ready. <b>Step into the yellow circle</b> by the door and come inside!',
+  tinsel: () => progress.done.workshop ? 'You are the best present packer at the North Pole!' : 'Hello, Pip! The presents are a mess and the sleigh needs packing. <b>Step into the yellow circle</b> by the door and come inside!',
   santa: () => progress.done.workshop
-    ? 'Every present sorted already? Ho ho ho! You are a <b>natural</b>, Pip!'
+    ? 'The whole sleigh packed already? Ho ho ho! You are a <b>natural</b>, Pip!'
     : 'Ho ho ho! Hello, Pip! The toys come first. <b>Tinsel</b> is waiting for you at the workshop.',
   mrs: () => "I'm baking cookies for Santa's big night. My <b>kitchen</b> opens soon, and I'll need your help carrying the milk!",
   rudolph: () => "Hi Pip! My nose glows when I'm happy. The team is getting hungry, so come visit the <b>stable</b> soon!"
@@ -60,7 +60,7 @@ const keys = {}, pad = {};
 addEventListener('keydown', (e) => {
   unlock();
   keys[e.key.toLowerCase()] = 1;
-  if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
+  if (e.key.startsWith('Arrow') || e.key === ' ' || (mode === 'workshop' && e.key === 'Tab')) e.preventDefault();
   if (mode === 'village' && (e.key === ' ' || e.key === 'Enter') && hasAction() && !talking && document.activeElement?.tagName !== 'BUTTON') runAction();
   if (mode === 'workshop') workshop.keyDown(e);
 });
@@ -80,7 +80,7 @@ const toNdc = (e) => ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 renderer.domElement.addEventListener('pointerdown', (e) => {
   unlock();
   toNdc(e);
-  if (mode === 'workshop') return workshop.pointerDown(ndc);
+  if (mode === 'workshop') return workshop.pointerDown(ndc, e);
   if (mode !== 'village' || talking) return;
   ray.setFromCamera(ndc, camera);
   // Tapping a character walks you to them.
@@ -93,7 +93,8 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   const hit = ray.intersectObject(V.ground)[0];
   if (hit) target = hit.point.clone().setY(0);
 });
-renderer.domElement.addEventListener('pointermove', (e) => { if (mode === 'workshop') workshop.pointerMove(toNdc(e)); });
+renderer.domElement.addEventListener('pointermove', (e) => { if (mode === 'workshop') workshop.pointerMove(toNdc(e), e); });
+addEventListener('pointerup', (e) => { if (mode === 'workshop') workshop.pointerUp(toNdc(e), e); });
 
 // ---------- Movement and collisions ----------
 const PR = 0.45; // Pip's radius
@@ -203,8 +204,9 @@ async function enterStation(s) {
     await fadeTo(1);
     mode = 'workshop';
     document.body.dataset.mode = 'workshop';
-    workshop.start(async () => {
-      progress.done.workshop = true;
+    workshop.start(async (finished) => {
+      const firstFinish = finished && !progress.done.workshop;
+      if (finished) progress.done.workshop = true;
       persist();
       await fadeTo(1);
       mode = 'village';
@@ -213,8 +215,9 @@ async function enterStation(s) {
       V.pip.rotation.y = 0;
       camera.position.copy(V.pip.position).add(camOff);
       await fadeTo(0);
+      if (!firstFinish) return;
       talking = true;
-      await talk('Frosty', 'Hooray, the presents are sorted! Go and tell <b>Santa</b>. He is standing by the big tree.', ['Okay!']);
+      await talk('Frosty', 'Hooray, the sleigh is packed! Go and tell <b>Santa</b>. He is standing by the big tree.', ['Okay!']);
       hideTalk();
       talking = null;
     });

@@ -14,7 +14,7 @@
 - **Frosty Flake**: snowman guide and trivia host.
 
 ## Chapter flow (one station each)
-1. **Toy Workshop** (Tinsel): sorting puzzle. Sort toys by kind, presents by even or odd house number, then by the answer to the math fact on each tag (addition for 2nd grade up to division for 5th).
+1. **Toy Workshop** (Tinsel): "Pack the Sleigh" sliding puzzle. Presents slide until they bump into something; get them all into the sleigh's cargo area. Seven puzzles, star ratings for matching the fewest-moves goal.
 2. **Mrs. Claus's Kitchen**: bake and decorate cookies, pour the milk, carry the plate to Santa without spilling.
 3. **Reindeer Stable** (Rudolph): feed each reindeer the food they like (carrots, oats, apples), brush and harness them.
 4. **Sleigh Delivery**: fly over a clay town at night, drop presents down the right chimneys, follow Rudolph's glowing nose through the fog.

@@ -65,3 +65,10 @@ button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
 
 /* Inside a station the bubble sits under the title so it never hides the bench. */
 body[data-mode=workshop] #bubble { margin-bottom: auto; margin-top: 10px; }
+
+#tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; pointer-events: auto; }
+#moves { background: var(--cream); color: var(--ink); border-radius: 999px; padding: 8px 18px; font-weight: 800; font-size: 19px; box-shadow: 0 4px 0 #0004; }
+.pill { border: 0; border-radius: 999px; padding: 8px 20px; min-height: 48px; background: var(--green); color: #fff; font-weight: 800; font-size: 19px; box-shadow: 0 4px 0 #0f4a2d; }
+.pill:active { transform: translateY(3px); box-shadow: 0 1px 0 #0f4a2d; }
+.pill:disabled { opacity: .5; }
+#leave { background: #6b4326; box-shadow: 0 4px 0 #3a2418; }
