@@ -250,7 +250,7 @@ export function buildVillage() {
   const stations = [
     { id: 'workshop', name: 'Toy Workshop', x: 0, z: -9.6, open: true },
     { id: 'kitchen', name: "Mrs. Claus's Kitchen", x: -11.2, z: -2, open: true },
-    { id: 'stable', name: 'Reindeer Stable', x: 11.2, z: -2, open: false },
+    { id: 'stable', name: 'Reindeer Stable', x: 11.2, z: -2, open: true },
     { id: 'sleigh', name: 'Sleigh Delivery', x: 7, z: 9, open: true }
   ];
   for (const s of stations) {

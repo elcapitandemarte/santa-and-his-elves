@@ -5,6 +5,7 @@ import { animate } from './characters.js';
 import { createWorkshop } from './workshop.js';
 import { createKitchen } from './kitchen.js';
 import { createSleigh } from './sleigh.js';
+import { createStable } from './stable.js';
 import { unlock, startMusic, sfx } from './audio.js';
 import { talk, hideTalk, setPlace, setHint, setAction, runAction, hasAction, showPad, toast, addStars, progress, persist } from './ui.js';
 
@@ -27,8 +28,10 @@ const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 20
 const workshop = createWorkshop({ reduce });
 const kitchen = createKitchen({ reduce });
 const sleigh = createSleigh({ reduce });
+const stable = createStable({ reduce });
 const stationGames = {
   workshop: { game: workshop, exit: [0, 1.6], face: Math.PI, after: 'Hooray, the sleigh is packed! Go and tell <b>Santa</b>. He is standing by the big tree.' },
+  stable: { game: stable, exit: [-1.6, 0], face: -Math.PI / 2, after: 'Listen to those happy reindeer! They are ready to fly.' },
   sleigh: { game: sleigh, exit: [-1.4, -1.4], face: Math.PI, after: 'What a ride! Every house on the street got its present. Santa must be so proud!' },
   kitchen: { game: kitchen, exit: [1.6, 0], face: Math.PI / 2, after: 'Mmm, I can smell those cookies from here! Go and tell <b>Santa</b> his snack is ready.' }
 };
@@ -42,13 +45,13 @@ const LINES = {
     ? "Hi Pip! I'm Frosty. The blizzard put Christmas behind schedule! Follow the path north to the <b>Toy Workshop</b>, where the yellow circle glows."
     : !progress.done.kitchen
       ? "Great packing! Now <b>Mrs. Claus</b> needs help baking cookies. Her <b>kitchen</b> is to the west, the pink house."
-      : "Wonderful work! The <b>stable</b> and the <b>sleigh</b> will open in the next part of your adventure.",
+      : "Wonderful work! Rudolph's team needs feeding in the <b>stable</b>, and Santa's <b>sleigh</b> is ready for deliveries!",
   tinsel: () => progress.done.workshop ? 'You are the best present packer at the North Pole!' : 'Hello, Pip! The presents are a mess and the sleigh needs packing. <b>Step into the yellow circle</b> by the door and come inside!',
   santa: () => progress.done.workshop
     ? 'The whole sleigh packed already? Ho ho ho! You are a <b>natural</b>, Pip!'
     : 'Ho ho ho! Hello, Pip! The toys come first. <b>Tinsel</b> is waiting for you at the workshop.',
   mrs: () => progress.done.kitchen ? 'Those cookies came out <b>beautifully</b>, Pip. You are a natural baker!' : "Santa needs his <b>milk and cookies</b>! Come into my <b>kitchen</b> and help me bake. Step into the glowing circle by my door.",
-  rudolph: () => "Hi Pip! My nose glows when I'm happy. The team is getting hungry, so come visit the <b>stable</b> soon!"
+  rudolph: () => progress.done.stable ? 'My tummy is full and my nose is glowing! Thank you, Pip!' : "Hi Pip! My nose glows when I'm happy. The team is <b>hungry</b>! Come into the <b>stable</b> and help me feed everyone."
 };
 
 let talking = null;
@@ -302,10 +305,11 @@ addEventListener('resize', () => {
   workshop.resize();
   kitchen.resize();
   sleigh.resize();
+  stable.resize();
 });
 
 // Test hook: ?debug exposes internals for automated play-throughs.
-if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh };
+if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh, stable };
 
 frame();
 // Wait for the game font so labels drawn on canvases use it.
