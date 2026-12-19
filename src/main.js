@@ -6,6 +6,7 @@ import { createWorkshop } from './workshop.js';
 import { createKitchen } from './kitchen.js';
 import { createSleigh } from './sleigh.js';
 import { createStable } from './stable.js';
+import { createPoseParty } from './pose.js';
 import { unlock, startMusic, sfx } from './audio.js';
 import { talk, hideTalk, setPlace, setHint, setAction, runAction, hasAction, showPad, toast, addStars, progress, persist } from './ui.js';
 
@@ -29,8 +30,10 @@ const workshop = createWorkshop({ reduce });
 const kitchen = createKitchen({ reduce });
 const sleigh = createSleigh({ reduce });
 const stable = createStable({ reduce });
+const pose = createPoseParty({ reduce });
 const stationGames = {
   workshop: { game: workshop, exit: [0, 1.6], face: Math.PI, after: 'Hooray, the sleigh is packed! Go and tell <b>Santa</b>. He is standing by the big tree.' },
+  pose: { game: pose, exit: [1.6, 0], face: Math.PI / 2, after: 'The kids could not stop giggling! You are a posing superstar, Pip.' },
   stable: { game: stable, exit: [-1.6, 0], face: -Math.PI / 2, after: 'Listen to those happy reindeer! They are ready to fly.' },
   sleigh: { game: sleigh, exit: [-1.4, -1.4], face: Math.PI, after: 'What a ride! Every house on the street got its present. Santa must be so proud!' },
   kitchen: { game: kitchen, exit: [1.6, 0], face: Math.PI / 2, after: 'Mmm, I can smell those cookies from here! Go and tell <b>Santa</b> his snack is ready.' }
@@ -306,10 +309,11 @@ addEventListener('resize', () => {
   kitchen.resize();
   sleigh.resize();
   stable.resize();
+  pose.resize();
 });
 
 // Test hook: ?debug exposes internals for automated play-throughs.
-if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh, stable };
+if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh, stable, pose };
 
 frame();
 // Wait for the game font so labels drawn on canvases use it.

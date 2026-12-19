@@ -124,7 +124,7 @@ export function buildVillage() {
       scene.add(d);
     }
   };
-  path(0, 9, 0, 3.2); path(0, -3.2, 0, -8.5); path(-3.2, -1, -9.5, -2); path(3.2, -1, 9.5, -2); path(1.5, 3.5, 7, 9.5);
+  path(0, 9, 0, 3.2); path(0, -3.2, 0, -8.5); path(-3.2, -1, -9.5, -2); path(3.2, -1, 9.5, -2); path(1.5, 3.5, 7, 9.5); path(-1.5, 3.5, -7.6, 9.5);
   // A ring of path around the plaza tree
   for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2; path(Math.cos(a) * 3.3, Math.sin(a) * 3.3, Math.cos(a) * 3.3, Math.sin(a) * 3.3); }
 
@@ -183,6 +183,18 @@ export function buildVillage() {
   sSign.rotation.y = -Math.PI / 2;
   scene.add(sSign);
 
+  // The kids' house for the Elf Pose Party (south-west)
+  const kidsHouse = cottage({ w: 6, d: 4.5, h: 3.2, wall: '#7fa5e0', roofCol: '#fbfbff', door: '#ffc54d' });
+  kidsHouse.position.set(-11, 0, 9.5);
+  kidsHouse.rotation.y = Math.PI / 2;
+  kidsHouse.add(mesh(box(0.7, 1.4, 0.7, 0.03), clay('#8a4a36'), 1.6, 4.4, 0));
+  scene.add(kidsHouse);
+  wall(-13.3, 6.4, -8.6, 12.6);
+  const pSign = sign('Pose Party', '#3d7be0');
+  pSign.position.set(-7.2, 0, 12.4);
+  pSign.rotation.y = Math.PI / 2;
+  scene.add(pSign);
+
   // Santa's sleigh (south-east)
   const sleigh = new THREE.Group();
   put(sleigh, mesh(box(2.6, 1.1, 1.6, 0.03), clay(P.red), 0, 0.95, 0));
@@ -205,7 +217,7 @@ export function buildVillage() {
   scene.add(slSign);
 
   // Set dressing: a ring of trees and lamps
-  const trees = [[-8, -9, 1.2], [8, -8, 1], [-11, 6, 1.4], [12, 6, 1.3], [-6, 13, 0.9], [-14, -11, 1.6], [14, -12, 1.5], [-18, 8, 1.3], [18, 9, 1.2], [-4, 17, 1.4], [3, 18, 1.1], [16, 15, 1.5], [-17, -6, 1.1], [17, -16, 1.3], [-9, -16, 1.4], [8, -17, 1.2]];
+  const trees = [[-8, -9, 1.2], [8, -8, 1], [-12, 4.5, 1.2], [12, 6, 1.3], [-6, 13, 0.9], [-14, -11, 1.6], [14, -12, 1.5], [-18, 8, 1.3], [18, 9, 1.2], [-4, 17, 1.4], [3, 18, 1.1], [16, 15, 1.5], [-17, -6, 1.1], [17, -16, 1.3], [-9, -16, 1.4], [8, -17, 1.2]];
   for (const [x, z, s] of trees) { scene.add(tree(x, z, s)); block(x, z, 1.2 * s); }
   for (const [x, z] of [[-2, 5], [2, 5], [-2, -6], [2, -6], [-6, -1], [6, -1]]) { scene.add(lamp(x, z)); block(x, z, 0.3); }
 
@@ -251,7 +263,8 @@ export function buildVillage() {
     { id: 'workshop', name: 'Toy Workshop', x: 0, z: -9.6, open: true },
     { id: 'kitchen', name: "Mrs. Claus's Kitchen", x: -11.2, z: -2, open: true },
     { id: 'stable', name: 'Reindeer Stable', x: 11.2, z: -2, open: true },
-    { id: 'sleigh', name: 'Sleigh Delivery', x: 7, z: 9, open: true }
+    { id: 'sleigh', name: 'Sleigh Delivery', x: 7, z: 9, open: true },
+    { id: 'pose', name: 'Elf Pose Party', x: -7.6, z: 9.5, open: true }
   ];
   for (const s of stations) {
     const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: s.open ? P.gold : '#9fb0ff', transparent: true, opacity: 0.8 }));
