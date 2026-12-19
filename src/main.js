@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { buildVillage, BOUNDS } from './village.js';
 import { animate } from './characters.js';
 import { createWorkshop } from './workshop.js';
+import { createKitchen } from './kitchen.js';
 import { unlock, startMusic, sfx } from './audio.js';
 import { talk, hideTalk, setPlace, setHint, setAction, runAction, hasAction, showPad, toast, addStars, progress, persist } from './ui.js';
 
@@ -23,19 +24,27 @@ const fadeTo = (o) => new Promise((r) => { fade.style.opacity = o; setTimeout(r,
 const V = buildVillage();
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
 const workshop = createWorkshop({ reduce });
-let mode = 'title'; // title | village | workshop
+const kitchen = createKitchen({ reduce });
+const stationGames = {
+  workshop: { game: workshop, exit: [0, 1.6], face: Math.PI, after: 'Hooray, the sleigh is packed! Go and tell <b>Santa</b>. He is standing by the big tree.' },
+  kitchen: { game: kitchen, exit: [1.6, 0], face: Math.PI / 2, after: 'Mmm, I can smell those cookies from here! Go and tell <b>Santa</b> his snack is ready.' }
+};
+let active = null;
+let mode = 'title'; // title | village | station
 const byId = Object.fromEntries(V.npcs.map((n) => [n.userData.id, n]));
 
 // ---------- Dialogue ----------
 const LINES = {
-  frosty: () => progress.done.workshop
-    ? "Wonderful work in the workshop! The <b>kitchen</b>, <b>stable</b> and <b>sleigh</b> will open in the next part of your adventure."
-    : "Hi Pip! I'm Frosty. The blizzard put Christmas behind schedule! Follow the path north to the <b>Toy Workshop</b>, where the yellow circle glows.",
+  frosty: () => !progress.done.workshop
+    ? "Hi Pip! I'm Frosty. The blizzard put Christmas behind schedule! Follow the path north to the <b>Toy Workshop</b>, where the yellow circle glows."
+    : !progress.done.kitchen
+      ? "Great packing! Now <b>Mrs. Claus</b> needs help baking cookies. Her <b>kitchen</b> is to the west, the pink house."
+      : "Wonderful work! The <b>stable</b> and the <b>sleigh</b> will open in the next part of your adventure.",
   tinsel: () => progress.done.workshop ? 'You are the best present packer at the North Pole!' : 'Hello, Pip! The presents are a mess and the sleigh needs packing. <b>Step into the yellow circle</b> by the door and come inside!',
   santa: () => progress.done.workshop
     ? 'The whole sleigh packed already? Ho ho ho! You are a <b>natural</b>, Pip!'
     : 'Ho ho ho! Hello, Pip! The toys come first. <b>Tinsel</b> is waiting for you at the workshop.',
-  mrs: () => "I'm baking cookies for Santa's big night. My <b>kitchen</b> opens soon, and I'll need your help carrying the milk!",
+  mrs: () => progress.done.kitchen ? 'Those cookies came out <b>beautifully</b>, Pip. You are a natural baker!' : "Santa needs his <b>milk and cookies</b>! Come into my <b>kitchen</b> and help me bake. Step into the glowing circle by my door.",
   rudolph: () => "Hi Pip! My nose glows when I'm happy. The team is getting hungry, so come visit the <b>stable</b> soon!"
 };
 
@@ -45,6 +54,13 @@ async function talkTo(npc) {
   talking = npc;
   sfx.pop();
   await talk(npc.userData.name, LINES[id](), ['Okay!']);
+  if (id === 'santa' && progress.done.kitchen && !progress.done.santaCookies) {
+    progress.done.santaCookies = true;
+    persist();
+    await talk('Santa', 'Are those <b>chocolate chip cookies</b>? My favorite! Ho ho ho, thank you, Pip!', ['You are welcome!']);
+    addStars(1);
+    toast('★ +1');
+  }
   if (id === 'santa' && progress.done.workshop && !progress.done.santaThanks) {
     progress.done.santaThanks = true;
     persist();
@@ -60,9 +76,9 @@ const keys = {}, pad = {};
 addEventListener('keydown', (e) => {
   unlock();
   keys[e.key.toLowerCase()] = 1;
-  if (e.key.startsWith('Arrow') || e.key === ' ' || (mode === 'workshop' && e.key === 'Tab')) e.preventDefault();
+  if (e.key.startsWith('Arrow') || e.key === ' ' || (mode === 'station' && e.key === 'Tab')) e.preventDefault();
   if (mode === 'village' && (e.key === ' ' || e.key === 'Enter') && hasAction() && !talking && document.activeElement?.tagName !== 'BUTTON') runAction();
-  if (mode === 'workshop') workshop.keyDown(e);
+  if (mode === 'station') active.game.keyDown(e);
 });
 addEventListener('keyup', (e) => (keys[e.key.toLowerCase()] = 0));
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
@@ -80,7 +96,7 @@ const toNdc = (e) => ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / inner
 renderer.domElement.addEventListener('pointerdown', (e) => {
   unlock();
   toNdc(e);
-  if (mode === 'workshop') return workshop.pointerDown(ndc, e);
+  if (mode === 'station') return active.game.pointerDown(ndc, e);
   if (mode !== 'village' || talking) return;
   ray.setFromCamera(ndc, camera);
   // Tapping a character walks you to them.
@@ -93,8 +109,8 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   const hit = ray.intersectObject(V.ground)[0];
   if (hit) target = hit.point.clone().setY(0);
 });
-renderer.domElement.addEventListener('pointermove', (e) => { if (mode === 'workshop') workshop.pointerMove(toNdc(e), e); });
-addEventListener('pointerup', (e) => { if (mode === 'workshop') workshop.pointerUp(toNdc(e), e); });
+renderer.domElement.addEventListener('pointermove', (e) => { if (mode === 'station') active.game.pointerMove(toNdc(e), e); });
+addEventListener('pointerup', (e) => { if (mode === 'station') active.game.pointerUp(toNdc(e), e); });
 
 // ---------- Movement and collisions ----------
 const PR = 0.45; // Pip's radius
@@ -198,31 +214,33 @@ async function enterStation(s) {
     talking = null;
     return;
   }
-  if (s.id === 'workshop') {
-    setAction(null);
-    sfx.jingle();
+  const station = stationGames[s.id];
+  if (!station) return;
+  setAction(null);
+  sfx.jingle();
+  await fadeTo(1);
+  mode = 'station';
+  active = station;
+  document.body.dataset.mode = 'station';
+  station.game.start(async (finished) => {
+    const firstFinish = finished && !progress.done[s.id + 'Thanked'];
+    if (finished) { progress.done[s.id] = true; if (firstFinish) progress.done[s.id + 'Thanked'] = true; }
+    persist();
     await fadeTo(1);
-    mode = 'workshop';
-    document.body.dataset.mode = 'workshop';
-    workshop.start(async (finished) => {
-      const firstFinish = finished && !progress.done.workshop;
-      if (finished) progress.done.workshop = true;
-      persist();
-      await fadeTo(1);
-      mode = 'village';
-      enterVillage();
-      V.pip.position.set(0, 0, -8);
-      V.pip.rotation.y = 0;
-      camera.position.copy(V.pip.position).add(camOff);
-      await fadeTo(0);
-      if (!firstFinish) return;
-      talking = true;
-      await talk('Frosty', 'Hooray, the sleigh is packed! Go and tell <b>Santa</b>. He is standing by the big tree.', ['Okay!']);
-      hideTalk();
-      talking = null;
-    });
+    mode = 'village';
+    active = null;
+    enterVillage();
+    V.pip.position.set(s.x + station.exit[0], 0, s.z + station.exit[1]);
+    V.pip.rotation.y = station.face;
+    camera.position.copy(V.pip.position).add(camOff);
     await fadeTo(0);
-  }
+    if (!firstFinish) return;
+    talking = true;
+    await talk('Frosty', station.after, ['Okay!']);
+    hideTalk();
+    talking = null;
+  });
+  await fadeTo(0);
 }
 
 function enterVillage() {
@@ -259,9 +277,9 @@ look.set(0, 1, 0);
 const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  if (mode === 'workshop') {
-    workshop.update(dt, t);
-    renderer.render(workshop.scene, workshop.camera);
+  if (mode === 'station') {
+    active.game.update(dt, t);
+    renderer.render(active.game.scene, active.game.camera);
   } else {
     if (mode === 'title') {
       // Slow orbit over the village behind the title card.
@@ -279,10 +297,11 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   workshop.resize();
+  kitchen.resize();
 });
 
 // Test hook: ?debug exposes internals for automated play-throughs.
-if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop };
+if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen };
 
 frame();
 // Wait for the game font so labels drawn on canvases use it.

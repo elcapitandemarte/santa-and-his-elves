@@ -301,7 +301,9 @@ export function createWorkshop({ reduce }) {
     loadLevel(c === 'Next puzzle' ? levelIdx + 1 : levelIdx);
   }
 
+  let active = false;
   function finish(all) {
+    active = false;
     hideTalk();
     $('tools').hidden = true;
     onDone?.(all);
@@ -351,7 +353,7 @@ export function createWorkshop({ reduce }) {
   }
   $('undo').addEventListener('click', undo);
   $('restart').addEventListener('click', () => { if (!busy) { sfx.pop(); loadLevel(levelIdx, { drop: true }); } });
-  $('leave').addEventListener('click', () => { if (level) finish(false); });
+  $('leave').addEventListener('click', () => { if (active) finish(false); });
 
   // ---------- Frame update ----------
   function update(dt, t) {
@@ -436,6 +438,8 @@ export function createWorkshop({ reduce }) {
     setAction(null);
     showPad(false);
     $('tools').hidden = false;
+    for (const id of ['moves', 'undo', 'restart']) $(id).hidden = false;
+    active = true;
     busy = true;
     const next = Math.min(LEVELS.length - 1, Object.keys(progress.levels || {}).length);
     loadLevel(next);
