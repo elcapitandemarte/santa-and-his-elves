@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Santa and His Elves</title>
+  <meta name="claude:search" content="A 3D Christmas game for children aged 6 to 8 with a modern claymation look, built in Three.js. You play Pip, a new elf, walking around a snowy North Pole village to help Santa, Mrs. Claus and Rudolph, starting with a toy workshop where you build and wrap toys. Cozy holiday adventure with spoken instructions.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M16 2 26 26H6z%22 fill=%22%23d8342c%22/%3E%3Ccircle cx=%2216%22 cy=%223%22 r=%223%22 fill=%22%23fff%22/%3E%3Crect x=%224%22 y=%2224%22 width=%2224%22 height=%225%22 rx=%222.5%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <div id="load">Rolling the clay…</div>
+
+  <div id="title" class="screen" hidden>
+    <div class="card">
+      <h1>Santa and His Elves</h1>
+      <p>Christmas Eve is in trouble! A big blizzard slowed everything down. Help Santa get his sleigh ready by sunset.</p>
+      <button id="play" class="big">Let's go!</button>
+    </div>
+  </div>
+
+  <div id="hud" hidden>
+    <div id="top">
+      <div id="place"></div>
+      <div id="right">
+        <div id="stars" aria-live="polite">★ 0</div>
+        <button id="mute" class="round" aria-label="Sound on or off">🔊</button>
+      </div>
+    </div>
+    <div id="bubble" aria-live="polite"><b id="who"></b><span id="line"></span><div id="choices"></div></div>
+    <div id="bottom">
+      <div id="hint"></div>
+      <button id="act" class="big" hidden></button>
+      <div id="pad" aria-label="Walk buttons">
+        <button data-d="l" aria-label="Walk left">◀</button>
+        <button data-d="u" aria-label="Walk forward">▲</button>
+        <button data-d="d" aria-label="Walk back">▼</button>
+        <button data-d="r" aria-label="Walk right">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" aria-live="assertive"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
