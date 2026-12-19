@@ -38,6 +38,27 @@ function tone(freq, when, dur, { type = 'sine', vol = 0.3, dest = master } = {})
   o.stop(when + dur + 0.05);
 }
 
+/** A short burst of filtered noise that sweeps from one pitch to another. */
+let noiseBuf = null;
+function noise(dur, from, to, vol) {
+  if (!ctx) return;
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = noiseBuf;
+  f.type = 'bandpass'; f.Q.value = 1.2;
+  f.frequency.setValueAtTime(from, t);
+  f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t);
+  src.stop(t + dur + 0.05);
+}
+
 /** A bell: a fundamental plus bright inharmonic partials. */
 function bell(freq, when, vol = 0.25, dest = master) {
   tone(freq, when, 1.2, { vol, dest });
@@ -51,6 +72,8 @@ export const sfx = {
   good() { if (ctx) { const t = ctx.currentTime; [784, 988, 1175].forEach((f, i) => bell(f, t + i * 0.08, 0.2)); } },
   oops() { if (ctx) { const t = ctx.currentTime; tone(300, t, 0.18, { type: 'sine', vol: 0.18 }); tone(240, t + 0.12, 0.22, { type: 'sine', vol: 0.15 }); } },
   star() { if (ctx) { const t = ctx.currentTime; [523, 659, 784, 1047, 1319].forEach((f, i) => bell(f, t + i * 0.09, 0.22)); } },
+  whoosh() { noise(0.25, 900, 2600, 0.18); },
+  splat() { if (ctx) { tone(120, ctx.currentTime, 0.16, { type: 'sine', vol: 0.3 }); noise(0.18, 1400, 500, 0.22); } },
   jingle() {
     if (!ctx) return;
     const t = ctx.currentTime;

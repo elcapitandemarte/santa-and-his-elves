@@ -7,6 +7,7 @@ import { createKitchen } from './kitchen.js';
 import { createSleigh } from './sleigh.js';
 import { createStable } from './stable.js';
 import { createPoseParty } from './pose.js';
+import { createSnowball } from './snowball.js';
 import { unlock, startMusic, sfx } from './audio.js';
 import { talk, hideTalk, setPlace, setHint, setAction, runAction, hasAction, showPad, toast, addStars, progress, persist } from './ui.js';
 
@@ -31,7 +32,9 @@ const kitchen = createKitchen({ reduce });
 const sleigh = createSleigh({ reduce });
 const stable = createStable({ reduce });
 const pose = createPoseParty({ reduce });
+const snowball = createSnowball({ reduce });
 const stationGames = {
+  snowball: { game: snowball, exit: [0, 1.8], face: Math.PI, after: 'What a snowball fight! Come back for a rematch any time, Pip.' },
   workshop: { game: workshop, exit: [0, 1.6], face: Math.PI, after: 'Hooray, the sleigh is packed! Go and tell <b>Santa</b>. He is standing by the big tree.' },
   pose: { game: pose, exit: [1.6, 0], face: Math.PI / 2, after: 'The kids could not stop giggling! You are a posing superstar, Pip.' },
   stable: { game: stable, exit: [-1.6, 0], face: -Math.PI / 2, after: 'Listen to those happy reindeer! They are ready to fly.' },
@@ -62,6 +65,14 @@ async function talkTo(npc) {
   const id = npc.userData.id;
   talking = npc;
   sfx.pop();
+  if (id === 'frosty') {
+    // Frosty always offers a snowball fight.
+    const c = await talk('Frosty', LINES.frosty() + '<br>Hey, do you want to play a <b>snowball fight</b>? Aim at the targets on the other team\'s elves!', ['Yes, snowball fight!', 'Maybe later']);
+    hideTalk();
+    talking = null;
+    if (c === 'Yes, snowball fight!') enterStation({ id: 'snowball', name: 'Snowball Fight', open: true, x: npc.position.x, z: npc.position.z });
+    return;
+  }
   await talk(npc.userData.name, LINES[id](), ['Okay!']);
   if (id === 'santa' && progress.done.kitchen && !progress.done.santaCookies) {
     progress.done.santaCookies = true;
@@ -310,10 +321,11 @@ addEventListener('resize', () => {
   sleigh.resize();
   stable.resize();
   pose.resize();
+  snowball.resize();
 });
 
 // Test hook: ?debug exposes internals for automated play-throughs.
-if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh, stable, pose };
+if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh, stable, pose, snowball };
 
 frame();
 // Wait for the game font so labels drawn on canvases use it.
