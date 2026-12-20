@@ -4,7 +4,7 @@ import { buildVillage, BOUNDS } from './village.js';
 import { animate } from './characters.js';
 import { createWorkshop } from './workshop.js';
 import { createKitchen } from './kitchen.js';
-import { createSleigh } from './sleigh.js';
+import { createSleigh } from './sleigh3d.js';
 import { createStable } from './stable.js';
 import { createPoseParty } from './pose.js';
 import { createSnowball } from './snowball.js';

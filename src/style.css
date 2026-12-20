@@ -102,3 +102,9 @@ body[data-mode=station] #bubble { margin-bottom: auto; margin-top: 10px; }
 #duck { touch-action: none; user-select: none; -webkit-user-select: none; }
 #duck.down { transform: translateY(4px); box-shadow: 0 2px 0 #8a1d18; }
 #slow.on { background: #d8342c; color: #fff; box-shadow: 0 0 18px #ff4a4a, 0 4px 0 #8a1d18; }
+#help { background: #f2c14e; color: #3a2418; box-shadow: 0 4px 0 #a07a1e; }
+#help.on { background: #fff8ee; box-shadow: 0 0 0 3px #f2c14e, 0 4px 0 #a07a1e; }
+#steer { display: flex; gap: 8px; }
+#steer[hidden] { display: none; }
+#steer button { border: 0; width: 60px; height: 60px; border-radius: 20px; background: #fff8eecc; color: var(--ink); font-size: 24px; font-weight: 800; box-shadow: 0 5px 0 #0004; touch-action: none; }
+#steer button:active { transform: translateY(3px); box-shadow: 0 2px 0 #0004; }

@@ -1,151 +1,134 @@
-// Reindeer Stable: a line-up puzzle. Every stall has a feed bucket with a reindeer's
-// name on it, plus one empty spare stall. The reindeer are standing in the wrong
-// stalls. Tap a reindeer and it walks into whichever stall is empty. Use the empty
-// stall as a parking spot to get every reindeer to its own bucket, then they eat.
-// The fewest moves is (reindeer out of place) + (loops of reindeer swapping places),
-// so planning which reindeer to move first matters.
+// Reindeer Stable: a line-up puzzle. Each stall holds a line of reindeer, and only the
+// reindeer at the front of a line can walk out. Pick a stall, then pick another stall
+// with room, and the front reindeer walks over and joins the front of that line.
+// Name posts beside each spot show who should stand where, from the back of the
+// stall to the front. Stuck? Press Help! for a spare stall (no perfect bonus then).
+// Puzzles come from tools/gen-stable.mjs, which proves each one solvable and finds
+// its fewest moves.
 import * as THREE from 'three';
-import { clay, mesh, put, ball, box, cyl, cone, dotTexture, palette as P } from './clay.js';
+import { clay, mesh, put, box, cyl, cone, dotTexture, palette as P } from './clay.js';
 import { makeReindeer, animate } from './characters.js';
 import { talk, hideTalk, toast, addStars, setPlace, setHint, setAction, showPad, progress, persist } from './ui.js';
 import { sfx, say } from './audio.js';
+import { STABLE_LEVELS as LEVELS } from './stable-levels.js';
 
 const $ = (id) => document.getElementById(id);
 const NAMES = ['Dasher', 'Dancer', 'Prancer', 'Vixen', 'Comet', 'Cupid', 'Donner', 'Blitzen', 'Rudolph'];
 const COATS = ['#9a6a44', '#8a5e3c', '#a8794f', '#7a5236', '#b08a5c', '#946640', '#85603e', '#a0704a', '#9a6a44'];
-// Reindeer count and minimum number of loops per puzzle.
-const LEVELS = [{ n: 3, loops: 1 }, { n: 4, loops: 1 }, { n: 5, loops: 2 }, { n: 6, loops: 2 }, { n: 7, loops: 2 }, { n: 8, loops: 3 }, { n: 9, loops: 3 }];
-const SW = 2.5, LANE = 2.5, STALL_Z = -1.3;
+const SW = 3.0, SL = 1.55, FRONT_Z = 0.6, LANE = 2.6, DEER_X = -0.62, POST_X = 0.6;
 
-function nameTexture(name) {
+function label(text, { bg = '#fff8ee', edge = '#2f8a5a', ink = '#3a2418', w = 384, h = 128, size = 66 } = {}) {
   const c = document.createElement('canvas');
-  c.width = 384; c.height = 128;
+  c.width = w; c.height = h;
   const x = c.getContext('2d');
-  x.fillStyle = name ? '#fff8ee' : '#e8dcc8';
-  x.beginPath(); x.roundRect(6, 6, 372, 116, 30); x.fill();
-  x.lineWidth = 10; x.strokeStyle = name === 'Rudolph' ? '#d8342c' : name ? '#2f8a5a' : '#a08a6a'; x.stroke();
-  x.fillStyle = name ? '#3a2418' : '#7a6650';
-  x.font = `800 ${name && name.length > 6 ? 62 : 70}px "Baloo 2", system-ui, sans-serif`;
+  x.fillStyle = bg;
+  x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, Math.min(30, h / 3)); x.fill();
+  x.lineWidth = 10; x.strokeStyle = edge; x.stroke();
+  x.fillStyle = ink;
+  x.font = `800 ${text.length > 7 ? size * 0.85 : size}px "Baloo 2", system-ui, sans-serif`;
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(name || 'Spare stall', 192, 70);
+  x.fillText(text, w / 2, h / 2 + 4);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-
-const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-
-/** Loops in the arrangement: groups of misplaced reindeer that sit in each other's stalls. */
-function countLoops(pos, home) {
-  const seen = new Set();
-  let loops = 0;
-  pos.forEach((name, i) => {
-    if (!name || home[i] === name || seen.has(i)) return;
-    let j = i, empty = false;
-    while (!seen.has(j)) { seen.add(j); const n = pos[j]; if (!n) { empty = true; break; } j = home.indexOf(n); }
-    if (!empty) loops++;
-  });
-  return loops;
-}
-const misplaced = (pos, home) => pos.filter((n, i) => n && home[i] !== n).length;
-const fewest = (pos, home) => misplaced(pos, home) + countLoops(pos, home);
-
-/** Best next move: which stall's reindeer should walk into the empty stall. */
-function bestMove(pos, home) {
-  const e = pos.indexOf(null);
-  if (home[e]) return pos.indexOf(home[e]); // the owner of the empty stall walks home
-  return pos.findIndex((n, i) => n && home[i] !== n); // break a loop
-}
+const nameTex = {};
+const tagTexture = (n) => (nameTex[n] ||= label(n, { edge: n === 'Rudolph' ? '#d8342c' : '#2f8a5a' }));
 
 export function createStable({ reduce }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#4a2e20');
-  const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
-  scene.add(new THREE.HemisphereLight('#ffe8c8', '#4a2e20', 1.3));
+  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+  scene.add(new THREE.HemisphereLight('#ffe8c8', '#4a2e20', 1.35));
   const key = new THREE.DirectionalLight('#ffe0b0', 2);
-  key.position.set(-4, 10, 8);
+  key.position.set(-4, 12, 9);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -14, right: 14, top: 10, bottom: -6 });
+  Object.assign(key.shadow.camera, { left: -12, right: 12, top: 10, bottom: -8 });
   scene.add(key);
-  for (const x of [-8, 0, 8]) { const l = new THREE.PointLight('#ffb35c', 8, 11); l.position.set(x, 4.5, 2); scene.add(l); }
+  for (const x of [-6, 0, 6]) { const l = new THREE.PointLight('#ffb35c', 7, 12); l.position.set(x, 4.5, 2); scene.add(l); }
 
-  // Barn: plank floor with hay, back wall with planks.
+  // Barn: plank floor with hay, back wall.
   scene.add(mesh(new THREE.PlaneGeometry(60, 40).rotateX(-Math.PI / 2), clay('#8a5a3a'), 0, 0, 0));
-  for (let i = 0; i < 50; i++) put(scene, mesh(box(0.6, 0.03, 0.05), clay('#e2b85c'), (Math.random() - 0.5) * 24, 0.02, Math.random() * 7 - 2.5)).rotation.y = Math.random() * 3;
-  scene.add(mesh(box(36, 9, 0.4, 0.004), clay('#9a3a2a'), 0, 4.5, -3.2));
-  for (let i = -9; i <= 9; i++) scene.add(mesh(box(0.12, 9, 0.1), clay('#7a2a1e'), i * 2, 4.5, -2.95));
+  for (let i = 0; i < 60; i++) put(scene, mesh(box(0.6, 0.03, 0.05), clay('#e2b85c'), (Math.random() - 0.5) * 26, 0.02, Math.random() * 9 - 4)).rotation.y = Math.random() * 3;
+  scene.add(mesh(box(36, 9, 0.4, 0.004), clay('#9a3a2a'), 0, 4.5, -4.6));
+  for (let i = -9; i <= 9; i++) scene.add(mesh(box(0.12, 9, 0.1), clay('#7a2a1e'), i * 2, 4.5, -4.35));
 
-  // Stalls are rebuilt for each puzzle, since the count changes.
+  // ---------- Puzzle state ----------
+  let levelIdx = 0, cap = 3, goal = [], lines = [], startLines = [], moves = 0, history = [];
+  let help = false, usedHelp = false, picked = null, busy = true, onDone = null, active = false;
+  const deer = {}; // name -> reindeer group
   const stallRoot = new THREE.Group();
   scene.add(stallRoot);
-  let stalls = []; // { x, name (bucket owner or null for spare), sign, bucket, glow }
-  let deer = {}; // name -> reindeer group
-  let pos = []; // pos[i] = name of reindeer standing in stall i, or null
-  let home = []; // home[i] = name on stall i's bucket, or null for the spare stall
+  let stalls = []; // { x, ring, badge, posts }
 
-  function buildStalls(count) {
+  const capOf = (i) => (help && i === lines.length - 1 ? 1 : cap);
+  const slotZ = (j, c = cap) => FRONT_Z - (c - 1 - j) * SL;
+  const stallX = (i) => (i - (lines.length - 1) / 2) * SW;
+
+  function buildStalls() {
     stallRoot.clear();
     stalls = [];
-    for (let i = 0; i <= count; i++) {
-      const x = (i - count / 2) * SW;
-      stallRoot.add(mesh(box(0.22, 2, 3, 0.01), clay('#6b4326'), x, 1, -1.5));
-      stallRoot.add(mesh(box(0.3, 0.28, 0.3), clay('#5b3826'), x, 2.1, 0));
+    const n = lines.length, depth = cap * SL + 0.6;
+    for (let i = 0; i <= n; i++) {
+      const x = (i - n / 2) * SW;
+      stallRoot.add(mesh(box(0.22, 1.1, depth, 0.01), clay('#6b4326'), x, 0.55, FRONT_Z + 0.75 - depth / 2));
+      stallRoot.add(mesh(box(0.3, 0.26, 0.3), clay('#5b3826'), x, 1.2, FRONT_Z + 0.75));
     }
-    for (let i = 0; i < count; i++) {
-      const x = (i - (count - 1) / 2) * SW;
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.65), new THREE.MeshBasicMaterial({ transparent: true }));
-      sign.position.set(x, 3.55, 0.05);
-      stallRoot.add(sign);
-      const bucket = new THREE.Group();
-      bucket.add(mesh(cyl(0.42, 0.34, 0.6), clay('#c8ccd8', { metalness: 0.5, roughness: 0.4 }), 0, 0.3, 0));
-      put(bucket, mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 30), clay('#9aa0b0', { metalness: 0.5, roughness: 0.4 }), 0, 0.6, 0)).rotation.x = Math.PI / 2;
-      bucket.position.set(x + 0.72, 0, 0.45);
-      stallRoot.add(bucket);
-      const glow = mesh(new THREE.RingGeometry(0.9, 1.1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0 }), x, 0.04, STALL_Z);
-      stallRoot.add(glow);
-      stalls.push({ x, sign, bucket, glow, food: null });
-    }
-  }
-
-  function setSigns() {
-    stalls.forEach((s, i) => {
-      s.sign.material.map?.dispose();
-      s.sign.material.map = nameTexture(home[i]);
-      s.sign.material.needsUpdate = true;
-      s.bucket.visible = !!home[i];
+    lines.forEach((_, i) => {
+      const x = stallX(i), spare = help && i === n - 1;
+      const ring = mesh(new THREE.RingGeometry(1.05, 1.25, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0 }), x, 0.04, FRONT_Z + 1.5);
+      stallRoot.add(ring);
+      const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(spare ? 'Spare' : String(i + 1), { w: 192, h: 128, size: 80, edge: spare ? '#c9a24a' : '#5b3826', bg: spare ? '#fff3c8' : '#fff8ee' }) }));
+      badge.scale.set(1.1, 0.72, 1);
+      badge.position.set(x, 4.3, FRONT_Z - cap * SL + 0.6);
+      stallRoot.add(badge);
+      // Name posts: who should stand in each spot (none for the spare stall).
+      const posts = [];
+      const c = capOf(i);
+      for (let j = 0; j < c; j++) {
+        const who = spare ? null : goal[i][j];
+        const z = slotZ(j, c);
+        // A little wooden board on the floor beside the spot, tilted up to be read.
+        stallRoot.add(mesh(box(1.25, 0.08, 0.55), clay('#6b4326'), x + POST_X, 0.2, z));
+        if (!who) continue;
+        const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 0.38), new THREE.MeshBasicMaterial({ map: tagTexture(who), transparent: true }));
+        plate.position.set(x + POST_X, 0.26, z + 0.02);
+        plate.rotation.x = -0.75;
+        stallRoot.add(plate);
+        const lamp = mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: '#555555' }), x + POST_X, 0.3, z - 0.32);
+        stallRoot.add(lamp);
+        posts.push({ who, j, lamp });
+      }
+      stalls.push({ x, ring, badge, posts });
     });
   }
 
-  function placeDeer() {
+  function makeDeer() {
     for (const d of Object.values(deer)) scene.remove(d);
-    deer = {};
-    pos.forEach((n, i) => {
-      if (!n) return;
+    for (const k in deer) delete deer[k];
+    for (const n of lines.flat()) {
       const d = makeReindeer({ rudolph: n === 'Rudolph', coat: COATS[NAMES.indexOf(n)] });
-      d.scale.setScalar(0.78);
-      d.position.set(stalls[i].x, 0, STALL_Z);
+      d.scale.setScalar(0.7);
       d.userData.name = n;
-      scene.add(d);
-      deer[n] = d;
-    });
-  }
-
-  // Name tag that floats over each reindeer so players can match names to buckets.
-  const tags = {};
-  function refreshTags() {
-    for (const t of Object.values(tags)) t.parent?.remove(t);
-    for (const [n, d] of Object.entries(deer)) {
-      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture(n), depthTest: false }));
-      tag.scale.set(1.8, 0.6, 1);
-      tag.position.set(0, 3.25, 0.4);
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTexture(n), depthTest: false }));
+      tag.scale.set(1.7, 0.57, 1);
+      tag.position.set(0, 3.6, 0.3);
       tag.renderOrder = 5;
       d.add(tag);
-      tags[n] = tag;
+      scene.add(d);
+      deer[n] = d;
     }
   }
+  function snapDeer() {
+    lines.forEach((line, i) => line.forEach((n, j) => {
+      const d = deer[n];
+      d.position.set(stallX(i) + DEER_X, 0, slotZ(j, capOf(i)));
+      d.rotation.y = 0;
+    }));
+  }
 
-  // Effects
+  // ---------- Effects ----------
   const fx = [];
   const dot = dotTexture();
   function hearts(at, n = 10) {
@@ -159,143 +142,191 @@ export function createStable({ reduce }) {
   }
   const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 120) : ms));
 
-  // ---------- Walking ----------
-  let walker = null; // { d, path: [Vector3], seg, t, done }
-  function walk(d, toX) {
-    const from = d.position.clone();
-    const path = [from, new THREE.Vector3(from.x, 0, LANE), new THREE.Vector3(toX, 0, LANE), new THREE.Vector3(toX, 0, STALL_Z)];
-    return new Promise((done) => { walker = { d, path, seg: 0, t: 0, walkT: 0, done }; });
+  // ---------- Walking: a smooth curve out of one stall and into another ----------
+  let walker = null;
+  function walk(d, toX, toZ) {
+    const a = d.position.clone().setY(0);
+    const pts = [a, new THREE.Vector3(a.x, 0, LANE), new THREE.Vector3((a.x + toX) / 2, 0, LANE + 0.4), new THREE.Vector3(toX, 0, LANE), new THREE.Vector3(toX, 0, toZ)];
+    if (Math.abs(a.x - toX) < 0.1) pts.splice(2, 2);
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+    const len = curve.getLength();
+    return new Promise((done) => { walker = { d, curve, len, s: 0, walkT: 0, done }; });
   }
 
-  // ---------- Puzzle state ----------
-  let levelIdx = 0, moves = 0, history = [], busy = true, onDone = null, active = false, startPos = [];
-
-  function newLevel(i) {
+  // ---------- Flow ----------
+  function loadLevel(i) {
     levelIdx = i;
-    const { n, loops } = LEVELS[i];
-    const names = shuffle([...NAMES.filter((x) => x !== 'Rudolph')]).slice(0, n - 1).concat('Rudolph');
-    const spare = Math.floor(Math.random() * (n + 1));
-    for (let tries = 0; tries < 500; tries++) {
-      const order = shuffle([...names]);
-      home = [...order.slice(0, spare), null, ...order.slice(spare)];
-      // Reindeer start in other reindeer's stalls; the spare stall starts empty.
-      const mixed = shuffle([...names]);
-      pos = home.map((h) => (h ? mixed.pop() : null));
-      if (misplaced(pos, home) === n && countLoops(pos, home) >= loops) break;
-    }
-    startPos = [...pos];
-    buildStalls(n + 1);
-    setSigns();
-    placeDeer();
-    refreshTags();
+    const L = LEVELS[i];
+    cap = L.cap;
+    goal = L.goal.map((x) => [...x]);
+    startLines = L.start.map((x) => [...x]);
+    lines = startLines.map((x) => [...x]);
+    help = false;
+    usedHelp = false;
+    picked = null;
     moves = 0;
     history = [];
+    buildStalls();
+    makeDeer();
+    snapDeer();
     resize();
     renderTools();
   }
 
   function restart() {
-    pos = [...startPos];
-    placeDeer();
-    refreshTags();
+    lines = startLines.map((x) => [...x]);
+    if (help) lines.push([]);
+    picked = null;
     moves = 0;
     history = [];
+    snapDeer();
     renderTools();
   }
+
+  const goalOf = (i) => (help && i === lines.length - 1 ? [] : goal[i]);
+  const solved = () => lines.every((l, i) => l.join() === goalOf(i).join());
 
   function renderTools() {
-    $('moves').textContent = `Puzzle ${levelIdx + 1} of ${LEVELS.length} · Moves ${moves} · Goal ${fewest(startPos, home)}`;
+    const L = LEVELS[levelIdx];
+    $('moves').textContent = `Puzzle ${levelIdx + 1} of ${LEVELS.length} · Moves ${moves} · Goal ${L.par}`;
     $('undo').disabled = !history.length;
-    const home_ = pos.filter((n, i) => n && home[i] === n).length;
-    $('kprog').textContent = `${home_} of ${LEVELS[levelIdx].n} at their bucket`;
+    let right = 0, total = 0;
+    lines.forEach((l, i) => goalOf(i).forEach((n, j) => { total++; if (l[j] === n) right++; }));
+    $('kprog').textContent = `${right} of ${total} in the right spot`;
+    $('help').classList.toggle('on', help);
+    $('help').textContent = help ? 'Put the spare away' : 'Help!';
+    // Lamps on the name posts glow green when the right reindeer stands there.
+    stalls.forEach((s, i) => s.posts.forEach((p) => p.lamp.material.color.set(lines[i][p.j] === p.who ? '#3dff6a' : '#555555')));
   }
 
-  async function moveFrom(i) {
-    if (busy || i == null || i < 0 || !pos[i]) return;
-    const e = pos.indexOf(null);
-    const n = pos[i], d = deer[n];
+  function toggleHelp() {
+    if (!active || busy) return;
+    if (help) {
+      if (lines[lines.length - 1].length) { sfx.oops(); toast('Walk the reindeer out of the spare stall first', 1500); return; }
+      help = false;
+      lines.pop();
+      history = history.map((h) => h.slice(0, goal.length));
+    } else {
+      help = true;
+      usedHelp = true;
+      lines.push([]);
+      history = history.map((h) => [...h, []]);
+      sfx.pop();
+      say('Here is a spare stall!');
+      toast('Spare stall!', 1200);
+    }
+    picked = null;
+    buildStalls();
+    snapDeer();
+    resize();
+    renderTools();
+  }
+
+  let shake = null;
+  function choose(i) {
+    if (busy || i == null || i < 0 || i >= lines.length) return;
+    if (picked == null) {
+      if (!lines[i].length) { sfx.oops(); return; }
+      picked = i;
+      sfx.pop();
+      return;
+    }
+    if (picked === i) { picked = null; return; }
+    if (lines[i].length >= capOf(i)) {
+      sfx.oops();
+      shake = { stall: i, t: 0 };
+      toast(help && i === lines.length - 1 ? 'The spare stall is full!' : `Stall ${i + 1} is full!`, 1000);
+      return;
+    }
+    move(picked, i);
+  }
+
+  async function move(a, b) {
+    picked = null;
     busy = true;
     hideTalk();
-    sfx.pop();
-    history.push([...pos]);
-    pos[e] = n;
-    pos[i] = null;
+    history.push(lines.map((l) => [...l]));
+    const n = lines[a].pop();
+    lines[b].push(n);
     moves++;
     renderTools();
-    await walk(d, stalls[e].x);
-    if (home[e] === n) {
-      sfx.good();
-      hearts(new THREE.Vector3(stalls[e].x, 2.6, STALL_Z + 0.5), 6);
-    }
+    sfx.pop();
+    const j = lines[b].length - 1;
+    await walk(deer[n], stallX(b) + DEER_X, slotZ(j, capOf(b)));
+    if (goalOf(b)[j] === n) { sfx.good(); hearts(new THREE.Vector3(stallX(b), 2.4, slotZ(j, capOf(b))), 6); }
     busy = false;
-    if (pos.every((x, k) => !x || home[k] === x)) solved();
+    if (solved()) win();
   }
 
   function undo() {
     if (busy || !history.length) return;
-    pos = history.pop();
+    lines = history.pop();
     moves = Math.max(0, moves - 1);
-    placeDeer();
-    refreshTags();
+    picked = null;
+    snapDeer();
     renderTools();
     sfx.pop();
   }
 
-  async function solved() {
+  let eating = 0;
+  async function win() {
     busy = true;
-    const par = fewest(startPos, home), perfect = moves <= par;
-    // Food lands in every bucket, then everyone munches.
+    const par = LEVELS[levelIdx].par, perfect = moves <= par && !usedHelp;
+    if (help) { help = false; lines.pop(); buildStalls(); snapDeer(); resize(); renderTools(); }
     sfx.jingle();
-    for (const s of stalls) {
-      if (!s.bucket.visible) continue;
+    // A carrot drops in front of every reindeer, then everyone munches.
+    const carrots = [];
+    lines.forEach((l, i) => l.forEach((n, j) => {
       const c = new THREE.Group();
-      put(c, mesh(cone(0.12, 0.6), clay('#ff8a2a'), 0, 0, 0)).rotation.z = Math.PI / 2;
-      put(c, mesh(cone(0.05, 0.25), clay(P.green), -0.38, 0, 0)).rotation.z = -Math.PI / 2;
-      c.position.set(s.x + 0.72, 4.5, 0.45);
-      stallRoot.add(c);
-      s.food = c;
-    }
+      put(c, mesh(cone(0.11, 0.55), clay('#ff8a2a'), 0, 0, 0)).rotation.z = Math.PI / 2;
+      put(c, mesh(cone(0.05, 0.22), clay(P.green), -0.35, 0, 0)).rotation.z = -Math.PI / 2;
+      c.position.set(stallX(i) + DEER_X, 4.5, slotZ(j) + 0.75);
+      c.userData.delay = (i * 3 + j) * 0.06;
+      scene.add(c);
+      carrots.push(c);
+    }));
     const t0 = performance.now();
     await new Promise((r) => {
       const step = () => {
-        const k = Math.min(1, (performance.now() - t0) / 500);
-        for (const s of stalls) if (s.food) s.food.position.y = 4.5 - 3.9 * k * k;
-        k < 1 ? requestAnimationFrame(step) : r();
+        const s = (performance.now() - t0) / 1000;
+        let all = true;
+        for (const c of carrots) {
+          const k = Math.min(1, Math.max(0, (s - c.userData.delay) / 0.45));
+          if (k < 1) all = false;
+          c.position.y = 4.5 - 4.35 * k * k;
+        }
+        all ? r() : requestAnimationFrame(step);
       };
       step();
     });
     sfx.star();
-    eating = 1.4;
-    stalls.forEach((s, i) => s.bucket.visible && setTimeout(() => hearts(new THREE.Vector3(s.x, 2.5, STALL_Z + 0.6)), i * 90));
-    addStars(2);
-    if (perfect) addStars(1);
-    toast(perfect ? '★★★ Perfect! Fewest moves!' : '★★ Yum! Everyone is eating!', 1800);
+    eating = 1.6;
+    lines.forEach((l, i) => setTimeout(() => hearts(new THREE.Vector3(stallX(i), 2.6, FRONT_Z - SL)), i * 120));
+    addStars(perfect ? 3 : 2);
+    toast(perfect ? '★★★ Perfect! Fewest moves!' : '★★ Yum! Everyone is lined up!', 1800);
     say(perfect ? 'Perfect! Everyone is eating!' : 'Yum! Everyone is eating!');
     progress.stableLevel = Math.max(progress.stableLevel || 0, levelIdx + 1);
     persist();
-    await wait(1600);
-    for (const s of stalls) if (s.food) { stallRoot.remove(s.food); s.food = null; }
-    const last = levelIdx === LEVELS.length - 1;
-    if (last) return finish();
-    const tip = perfect ? '' : ` You used ${moves} moves; it can be done in <b>${par}</b>. Can you find the shortcut next time?`;
-    const c = await talk('Rudolph', `Every reindeer is at the right bucket. Thank you, Pip!${tip}`, ['Next puzzle', 'Try this one again', 'Go outside']);
+    await wait(1700);
+    carrots.forEach((c) => scene.remove(c));
+    if (levelIdx === LEVELS.length - 1) return finish();
+    const tip = perfect ? '' : usedHelp ? ' Next time, try it <b>without Help!</b> for a perfect bonus.' : ` You used ${moves} moves; it can be done in <b>${par}</b>.`;
+    const c = await talk('Rudolph', `Everyone is in the right spot. Thank you, Pip!${tip}`, ['Next puzzle', 'Try this one again', 'Go outside']);
     hideTalk();
     if (c === 'Next puzzle') return startLevel(levelIdx + 1);
-    if (c === 'Try this one again') { restart(); busy = false; return; }
+    if (c === 'Try this one again') return startLevel(levelIdx);
     exit(true);
   }
 
   async function startLevel(i) {
-    newLevel(i);
+    loadLevel(i);
     busy = true;
     if (i === 0) {
-      await talk('Rudolph', "Oh no, Pip! We all wandered into the <b>wrong stalls</b>, and we can only eat from the bucket with <b>our own name</b>. Tap a reindeer and it walks into the <b>empty stall</b>. Can you line us up?", ["Let's line them up!"]);
-    } else if (i === 2) {
-      await talk('Rudolph', 'Tricky! Some of us are <b>swapped</b>. Park one of us in the empty stall to make room, then the rest can walk home.', ['Got it!']);
+      await talk('Rudolph', "Oh no, Pip! We lined up in the <b>wrong stalls</b>. The <b>name posts</b> show where each of us should stand. Only the reindeer at the <b>front</b> of a line can walk out: tap a stall, then tap a stall with room. Stuck? Press <b>Help!</b> for a spare stall.", ["Let's line them up!"]);
+      hideTalk();
     } else {
-      talk('Rudolph', `Puzzle ${i + 1}: <b>${LEVELS[i].n} hungry reindeer</b>! Try to do it in <b>${fewest(startPos, home)} moves</b>.`);
+      talk('Rudolph', `Puzzle ${i + 1}: <b>${lines.flat().length} reindeer</b> in ${lines.length} stalls. The fewest moves is <b>${LEVELS[i].par}</b>!`);
     }
-    if (i === 0 || i === 2) hideTalk();
     busy = false;
   }
 
@@ -316,6 +347,7 @@ export function createStable({ reduce }) {
     active = false;
     $('kbar').hidden = true;
     $('tools').hidden = true;
+    $('help').hidden = true;
     busy = true;
     document.body.style.cursor = '';
     const cb = onDone;
@@ -324,77 +356,81 @@ export function createStable({ reduce }) {
   }
 
   // ---------- Input ----------
-  const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
   function stallAt(ndc) {
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(Object.values(deer), true)[0];
     if (hit) {
       let o = hit.object;
       while (o && !o.userData.name) o = o.parent;
-      if (o) return pos.indexOf(o.userData.name);
+      if (o) return lines.findIndex((l) => l.includes(o.userData.name));
     }
-    const p = ray.ray.intersectPlane(floor, new THREE.Vector3());
-    if (!p || p.z > 0.8 || p.z < -3) return null;
-    const i = stalls.findIndex((s) => Math.abs(p.x - s.x) < SW / 2);
+    if (!ray.ray.intersectPlane(floor, hitP) || hitP.z > LANE + 1.5 || hitP.z < -5) return null;
+    const i = lines.findIndex((_, k) => Math.abs(hitP.x - stallX(k)) < SW / 2);
     return i < 0 ? null : i;
   }
   let hover = null;
-  function pointerDown(ndc) { const i = stallAt(ndc); if (i != null && pos[i]) moveFrom(i); }
-  function pointerMove(ndc) { hover = stallAt(ndc); document.body.style.cursor = hover != null && pos[hover] && !busy ? 'pointer' : ''; }
+  function pointerDown(ndc) { choose(stallAt(ndc)); }
+  function pointerMove(ndc) { hover = stallAt(ndc); document.body.style.cursor = hover != null && !busy ? 'pointer' : ''; }
   function pointerUp() {}
   function keyDown(e) {
     const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= stalls.length) moveFrom(n - 1);
+    if (n >= 1 && n <= lines.length) choose(n - 1);
+    if (e.key === 'Escape') picked = null;
     if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) undo();
+    if (e.key.toLowerCase() === 'h') toggleHelp();
   }
   $('undo').addEventListener('click', () => { if (active) undo(); });
   $('restart').addEventListener('click', () => { if (active && !busy) { sfx.pop(); restart(); } });
+  $('help').addEventListener('click', toggleHelp);
   $('leave').addEventListener('click', () => { if (onDone && active) { hideTalk(); exit(false); } });
 
-  let eating = 0;
+  // ---------- Frame ----------
+  const front = (i) => lines[i]?.[lines[i].length - 1];
   function update(dt, t) {
     if (walker) {
-      const w = walker, a = w.path[w.seg], b = w.path[w.seg + 1];
-      const len = Math.max(0.01, a.distanceTo(b));
-      w.t += (dt * 5.5) / len;
-      w.walkT += dt * 12;
-      const k = Math.min(1, w.t);
-      w.d.position.lerpVectors(a, b, k);
-      const dir = b.clone().sub(a);
-      if (dir.lengthSq() > 1e-4) {
-        let diff = Math.atan2(dir.x, dir.z) - w.d.rotation.y;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-        w.d.rotation.y += diff * Math.min(1, dt * 14);
-      }
+      const w = walker;
+      w.s = Math.min(1, w.s + (dt * 5.2) / w.len);
+      // Ease in and out so the walk starts and stops gently.
+      const e = w.s < 0.5 ? 2 * w.s * w.s : 1 - (-2 * w.s + 2) ** 2 / 2;
+      w.d.position.copy(w.curve.getPointAt(e));
+      const tan = w.curve.getTangentAt(Math.min(0.999, Math.max(0.001, e)));
+      let diff = Math.atan2(tan.x, tan.z) - w.d.rotation.y;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      w.d.rotation.y += diff * Math.min(1, dt * 10);
+      w.walkT += dt * 11;
       animate(w.d, t, { moving: true, walkT: w.walkT, reduce });
-      if (k >= 1) {
-        w.seg++;
-        w.t = 0;
-        if (w.seg >= w.path.length - 1) { walker = null; w.d.userData.turnHome = true; w.done(); }
-      }
+      if (w.s >= 1) { walker = null; w.done(); }
     }
-    for (const d of Object.values(deer)) {
+    const lifted = picked != null ? front(picked) : null;
+    for (const [n, d] of Object.entries(deer)) {
       if (walker && walker.d === d) continue;
-      // Turn to face the front after walking in.
       let diff = -d.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       d.rotation.y += diff * Math.min(1, dt * 6);
       animate(d, t, { reduce });
-      if (eating > 0) d.userData.head.rotation.x = 0.5 + Math.sin(t * 18) * 0.15;
+      const want = n === lifted ? 0.35 + (reduce ? 0 : Math.abs(Math.sin(t * 6)) * 0.15) : 0;
+      d.position.y += (want - d.position.y) * Math.min(1, dt * 12);
+      if (eating > 0) d.userData.head.rotation.x = 0.5 + Math.sin(t * 18 + d.id) * 0.15;
     }
     if (eating > 0) {
       eating -= dt;
       if (eating <= 0) for (const d of Object.values(deer)) d.userData.head.rotation.x = 0;
     }
-    // Glow under the empty stall, and highlight the reindeer you are pointing at.
-    const e = pos.indexOf(null);
+    // Rings: gold under the picked stall, soft white under where it could go.
     stalls.forEach((s, i) => {
-      const want = i === e && !busy ? 0.55 + (reduce ? 0 : Math.sin(t * 4) * 0.25) : 0;
-      s.glow.material.opacity += (want - s.glow.material.opacity) * Math.min(1, dt * 8);
+      let want = 0, col = '#ffe27a';
+      if (i === picked) want = 0.9;
+      else if (picked != null && !busy && lines[i].length < capOf(i)) { want = 0.35 + (reduce ? 0 : Math.sin(t * 5) * 0.15); col = '#ffffff'; }
+      else if (picked == null && hover === i && !busy && lines[i].length) want = 0.4;
+      s.ring.material.color.set(col);
+      s.ring.material.opacity += (want - s.ring.material.opacity) * Math.min(1, dt * 10);
     });
-    for (const [n, d] of Object.entries(deer)) {
-      const lift = hover != null && pos[hover] === n && !busy ? 0.12 : 0;
-      d.position.y += (lift - d.position.y) * Math.min(1, dt * 12);
+    if (shake) {
+      shake.t += dt;
+      const s = stalls[shake.stall];
+      if (s) s.badge.position.x = stallX(shake.stall) + Math.sin(shake.t * 40) * 0.15 * Math.max(0, 1 - shake.t / 0.4);
+      if (shake.t > 0.4) { if (s) s.badge.position.x = stallX(shake.stall); shake = null; }
     }
     for (let k = fx.length - 1; k >= 0; k--) {
       const m = fx[k], u = m.userData;
@@ -408,10 +444,10 @@ export function createStable({ reduce }) {
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     const halfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const halfW = (stalls.length || 6) * SW / 2 + 0.6;
-    const dist = Math.max(4.6 / halfV, halfW / (halfV * camera.aspect));
-    camera.position.set(0, 1.5 + dist * 0.42, 1 + dist * 0.9);
-    camera.lookAt(0, 0.9, 0);
+    const halfW = Math.max(3, lines.length) * SW / 2 + 0.8;
+    const dist = Math.max(5.2 / halfV, halfW / (halfV * camera.aspect));
+    camera.position.set(0, 2 + dist * 0.6, 1.5 + dist * 0.8);
+    camera.lookAt(0, 0.6, -0.6);
     camera.updateProjectionMatrix();
   }
 
@@ -422,18 +458,18 @@ export function createStable({ reduce }) {
     setAction(null);
     showPad(false);
     $('tools').hidden = false;
-    for (const id of ['moves', 'undo', 'restart']) $(id).hidden = false;
+    for (const id of ['moves', 'undo', 'restart', 'help']) $(id).hidden = false;
     $('kbar').hidden = false;
     $('oven').hidden = true;
     $('cutters').hidden = true;
-    setHint('Tap a reindeer to walk it into the empty stall, or press its stall number (1, 2, 3...). Ctrl+Z undoes.');
-    const resume = Math.min(progress.stableLevel || 0, LEVELS.length - 1);
-    startLevel(progress.done.stable ? 0 : resume);
+    setHint('Tap a stall to pick its front reindeer, then tap a stall with room (or press stall numbers). Ctrl+Z undoes, H for Help!');
+    const resume = progress.done.stable ? 0 : Math.min(progress.stableLevel || 0, LEVELS.length - 1);
+    startLevel(resume);
   }
 
   const debug = {
-    pos: () => [...pos], home: () => [...home], busy: () => busy, level: () => levelIdx, moves: () => moves,
-    best: () => bestMove(pos, home), par: () => fewest(startPos, home), moveFrom
+    lines: () => lines.map((l) => [...l]), goal: () => goal, busy: () => busy, level: () => levelIdx, moves: () => moves,
+    par: () => LEVELS[levelIdx].par, choose, help: () => help, toggleHelp
   };
   return { scene, camera, start, update, pointerDown, pointerMove, pointerUp, keyDown, resize, debug };
 }
