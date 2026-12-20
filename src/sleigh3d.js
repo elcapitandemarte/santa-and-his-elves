@@ -48,17 +48,29 @@ function houseAt(p) {
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const damp = (dt, k) => 1 - Math.exp(-dt * k); // frame-rate independent smoothing
 
-function numberTexture(n, col) {
+// Some houses left out cookies and milk for Santa: a bonus when you deliver there.
+const mix = (n) => { let h = Math.imul(n ^ 0x5bd1e995, 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; return (h >>> 0) / 2 ** 32; };
+const hasTreat = (n) => mix(n + 77) < 0.28;
+
+function numberTexture(n, col, treat) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 160;
+  c.width = treat ? 400 : 256; c.height = 160;
   const x = c.getContext('2d');
-  x.fillStyle = '#fff8ee';
-  x.beginPath(); x.roundRect(8, 8, 240, 144, 40); x.fill();
+  x.fillStyle = treat ? '#fff3c8' : '#fff8ee';
+  x.beginPath(); x.roundRect(8, 8, c.width - 16, 144, 40); x.fill();
   x.lineWidth = 14; x.strokeStyle = col; x.stroke();
   x.fillStyle = '#3a2418';
   x.font = '800 100px "Baloo 2", system-ui, sans-serif';
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(String(n), 128, 88);
+  if (treat) {
+    // A chocolate chip cookie and a glass of milk.
+    x.fillStyle = '#d99a4e'; x.beginPath(); x.arc(262, 82, 40, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#5a3418';
+    for (const [dx, dy] of [[-14, -12], [12, -16], [-4, 8], [18, 10], [-20, 14]]) { x.beginPath(); x.arc(262 + dx, 82 + dy, 6, 0, Math.PI * 2); x.fill(); }
+    x.fillStyle = '#ffffff'; x.strokeStyle = '#9ab0d0'; x.lineWidth = 5;
+    x.beginPath(); x.moveTo(318, 44); x.lineTo(366, 44); x.lineTo(360, 126); x.lineTo(324, 126); x.closePath(); x.fill(); x.stroke();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -141,7 +153,19 @@ export function createSleigh({ reduce }) {
     const lit = new THREE.PointLight('#ffcf73', 0, 7);
     lit.position.set(0, 2, HD / 2 + 1);
     body.add(lit);
-    g.userData = { wall, sign, winMat, lit, n: -1 };
+    // Cookies and milk on a little table by the front door (bonus houses only).
+    const treat = new THREE.Group();
+    treat.add(mesh(cyl(0.55, 0.45, 0.12), clay('#fff8ee'), 0, 0, 0));
+    for (const [cx, cz] of [[-0.2, -0.1], [0.15, 0.12], [0.05, -0.25]]) put(treat, mesh(cyl(0.2, 0.2, 0.07), clay('#d99a4e'), cx, 0.1, cz));
+    treat.add(mesh(cyl(0.16, 0.13, 0.5), clay('#ffffff'), 0.35, 0.3, -0.15));
+    const sparkle = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture(), color: '#ffd36a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    sparkle.scale.setScalar(2);
+    sparkle.position.y = 0.4;
+    treat.add(sparkle);
+    treat.position.set(-1.6, 0.9, HD / 2 + 0.9);
+    treat.add(mesh(cyl(0.08, 0.08, 0.9), clay(P.brown), 0, -0.45, 0));
+    body.add(treat);
+    g.userData = { wall, sign, winMat, lit, treat, sparkle, n: -1 };
     return g;
   }
   const POOL = 22;
@@ -158,7 +182,10 @@ export function createSleigh({ reduce }) {
       const [, col] = colorOf(n);
       h.userData.wall.material = clay(col);
       h.userData.sign.material.map?.dispose();
-      h.userData.sign.material.map = numberTexture(numOf(n), col);
+      const treat = hasTreat(n);
+      h.userData.sign.material.map = numberTexture(numOf(n), col, treat);
+      h.userData.sign.scale.set(treat ? 3.75 : 2.4, 1.5, 1);
+      h.userData.treat.visible = treat && n > progress.sleighCount;
       h.userData.sign.material.needsUpdate = true;
       const done = n <= progress.sleighCount;
       h.userData.winMat.emissiveIntensity = done ? 1.4 : 0.15;
@@ -256,7 +283,7 @@ export function createSleigh({ reduce }) {
     const n = target();
     const [name, col] = colorOf(n);
     const done = progress.sleighCount - (blockOf(n) - 1) * BLOCK;
-    $('order').innerHTML = `<i style="background:${col}"></i><span>Block ${blockOf(n)}: house ${numOf(n)}, the ${name} house</span><small>${done} of ${BLOCK} on this block</small>`;
+    $('order').innerHTML = `<i style="background:${col}"></i><span>Block ${blockOf(n)}: house ${numOf(n)}, the ${name} house${hasTreat(n) ? ' <small>(cookies and milk!)</small>' : ''}</span><small>${done} of ${BLOCK} on this block</small>`;
   }
 
   function fallTime() {
@@ -302,8 +329,19 @@ export function createSleigh({ reduce }) {
       puff(at, '#ffd36a', 18, 2.5);
       sfx.good();
       noseFlash = 1;
+      if (hasTreat(n)) {
+        // Cookies and milk! Santa enjoys his snack.
+        if (h.userData.n === n) h.userData.treat.visible = false;
+        addStars(1);
+        sfx.star();
+        say('Yummy!');
+        puff(at.clone().add(new THREE.Vector3(0, 1, 0)), '#ffb35c', 20, 3);
+        santaYum = 1.2;
+        setTimeout(() => toast('Santa: "Yummy! Cookies and milk!" ★ +1', 1600), 150);
+      }
       const c = progress.sleighCount;
-      if (c % 5 === 0) { addStars(1); toast(`★ ${numOf(c)} houses on block ${blockOf(c)}!`, 1400); } else toast(['Down the chimney!', 'Merry Christmas!', 'Ho ho ho!', 'Perfect drop!'][c % 4], 800);
+      if (c % 5 === 0) addStars(1);
+      if (hasTreat(n)) { /* the yummy toast is showing */ } else if (c % 5 === 0) toast(`★ ${numOf(c)} houses on block ${blockOf(c)}!`, 1400); else toast(['Down the chimney!', 'Merry Christmas!', 'Ho ho ho!', 'Perfect drop!'][c % 4], 800);
       if (streak % 5 === 0) speed = Math.min(8, speed + 0.25);
       updateOrder();
       if (c >= GOAL) return finishAll();
@@ -412,7 +450,7 @@ export function createSleigh({ reduce }) {
   $('leave').addEventListener('click', () => { if (onDone && !$('sbar').hidden) { hideTalk(); exit(false); } });
 
   // ---------- Frame ----------
-  let trailT = 0, bank = 0, yaw = 0, lastLand = null, view = 'behind';
+  let trailT = 0, bank = 0, yaw = 0, lastLand = null, view = 'behind', santaYum = 0;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), lookGoal = new THREE.Vector3();
   function update(dt, t) {
     slowMul += ((slow ? 0.5 : 1) - slowMul) * damp(dt, 4);
@@ -452,6 +490,12 @@ export function createSleigh({ reduce }) {
     team.rotation.z = reduce ? 0 : Math.sin(t * 2.2 + 1) * 0.04;
     deer.forEach((d, i) => { d.userData.body.position.y = reduce ? 0 : Math.sin(t * 6 + i) * 0.15; animate(d, t, { reduce }); });
     animate(santa, t, { reduce });
+    if (santaYum > 0) {
+      santaYum = Math.max(0, santaYum - dt);
+      santa.position.y = 0.4 + Math.abs(Math.sin(santaYum * 12)) * 0.25 * santaYum;
+      santa.userData.arms?.forEach((a) => (a.rotation.x = -2.2 * Math.min(1, santaYum * 2)));
+    }
+    for (const h of houses) if (h.userData.treat.visible) h.userData.sparkle.material.opacity = 0.5 + (reduce ? 0 : Math.sin(t * 5 + h.userData.n) * 0.4);
     if ((trailT += dt) > 0.04 && state !== 'idle' && !reduce) { trailT = 0; trail(); }
 
     // Rudolph's nose: brighter while slowing down, a big flash on a good drop.
