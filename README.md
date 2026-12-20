@@ -18,8 +18,8 @@ npm run build    # builds the game into dist/
 - `src/clay.js`: the clay look (fingerprint bump texture, lumpy hand-made geometry)
 - `src/workshop.js`: Toy Workshop "Pack the Sleigh" sliding puzzle (presents slide until they bump something; fit them all in the sleigh)
 - `src/kitchen.js`: Mrs. Claus' Kitchen: roll the dough, cut shapes, bake, add chocolate chips
-- `src/sleigh.js`: Sleigh Delivery: drop each present on the right numbered house, up to 1,000 houses (progress saved)
-- `src/stable.js`: Reindeer Stable: put the food in the bucket with the named reindeer, 2 stars each
+- `src/sleigh.js`: Sleigh Delivery: two blocks of 25 houses; Santa's laser targeting locks on to the right house, Rudolph can slow down, and his nose flashes on good drops (progress saved)
+- `src/stable.js`: Reindeer Stable: line-up puzzle; use the empty spare stall to get every reindeer to the bucket with its name (7 puzzles, 2 stars each, +1 for the fewest moves)
 - `src/pose.js`: Elf Pose Party: hide in a new spot with a new pose each night to make the kids happy, 2 stars each
 - `src/snowball.js`: Snowball Fight (ask Frosty): Team Holly vs Team Frost, hit the targets on the other team's elves, duck to hide
 - `src/slide.js`: the puzzle rules and a solver

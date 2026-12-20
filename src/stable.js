@@ -1,7 +1,9 @@
-// Reindeer Stable: feed the reindeer. A voice says which reindeer is hungry
-// ("Put the carrot in Vixen's bucket!") and the player puts the food in the bucket
-// with that name. Each right bucket earns 2 stars. The stalls shuffle between
-// feedings, so players have to read the names every time.
+// Reindeer Stable: a line-up puzzle. Every stall has a feed bucket with a reindeer's
+// name on it, plus one empty spare stall. The reindeer are standing in the wrong
+// stalls. Tap a reindeer and it walks into whichever stall is empty. Use the empty
+// stall as a parking spot to get every reindeer to its own bucket, then they eat.
+// The fewest moves is (reindeer out of place) + (loops of reindeer swapping places),
+// so planning which reindeer to move first matters.
 import * as THREE from 'three';
 import { clay, mesh, put, ball, box, cyl, cone, dotTexture, palette as P } from './clay.js';
 import { makeReindeer, animate } from './characters.js';
@@ -11,27 +13,48 @@ import { sfx, say } from './audio.js';
 const $ = (id) => document.getElementById(id);
 const NAMES = ['Dasher', 'Dancer', 'Prancer', 'Vixen', 'Comet', 'Cupid', 'Donner', 'Blitzen', 'Rudolph'];
 const COATS = ['#9a6a44', '#8a5e3c', '#a8794f', '#7a5236', '#b08a5c', '#946640', '#85603e', '#a0704a', '#9a6a44'];
-const FEEDINGS = 8, STALLS = 5;
-const FOODS = [
-  { name: 'carrot', make: () => { const g = new THREE.Group(); put(g, mesh(cone(0.16, 0.8), clay('#ff8a2a'), 0, 0, 0)).rotation.z = Math.PI; for (const r of [-0.3, 0, 0.3]) put(g, mesh(cone(0.05, 0.3), clay(P.green), r * 0.2, 0.5, 0)).rotation.z = r; return g; } },
-  { name: 'apple', make: () => { const g = new THREE.Group(); g.add(mesh(ball(0.3), clay(P.red))); g.add(mesh(cyl(0.03, 0.03, 0.18), clay('#6b4326'), 0, 0.32, 0)); put(g, mesh(ball(0.1), clay(P.green), 0.1, 0.36, 0)).scale.set(1.4, 0.5, 0.8); return g; } },
-  { name: 'oats', make: () => { const g = new THREE.Group(); g.add(mesh(ball(0.36, 1.4), clay('#e9d3a0'))); put(g, mesh(cyl(0.12, 0.2, 0.25), clay('#c9a86a'), 0, 0.36, 0)); return g; } }
-];
+// Reindeer count and minimum number of loops per puzzle.
+const LEVELS = [{ n: 3, loops: 1 }, { n: 4, loops: 1 }, { n: 5, loops: 2 }, { n: 6, loops: 2 }, { n: 7, loops: 2 }, { n: 8, loops: 3 }, { n: 9, loops: 3 }];
+const SW = 2.5, LANE = 2.5, STALL_Z = -1.3;
 
 function nameTexture(name) {
   const c = document.createElement('canvas');
   c.width = 384; c.height = 128;
   const x = c.getContext('2d');
-  x.fillStyle = '#fff8ee';
+  x.fillStyle = name ? '#fff8ee' : '#e8dcc8';
   x.beginPath(); x.roundRect(6, 6, 372, 116, 30); x.fill();
-  x.lineWidth = 10; x.strokeStyle = name === 'Rudolph' ? '#d8342c' : '#2f8a5a'; x.stroke();
-  x.fillStyle = '#3a2418';
-  x.font = '800 70px "Baloo 2", system-ui, sans-serif';
+  x.lineWidth = 10; x.strokeStyle = name === 'Rudolph' ? '#d8342c' : name ? '#2f8a5a' : '#a08a6a'; x.stroke();
+  x.fillStyle = name ? '#3a2418' : '#7a6650';
+  x.font = `800 ${name && name.length > 6 ? 62 : 70}px "Baloo 2", system-ui, sans-serif`;
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(name, 192, 70);
+  x.fillText(name || 'Spare stall', 192, 70);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/** Loops in the arrangement: groups of misplaced reindeer that sit in each other's stalls. */
+function countLoops(pos, home) {
+  const seen = new Set();
+  let loops = 0;
+  pos.forEach((name, i) => {
+    if (!name || home[i] === name || seen.has(i)) return;
+    let j = i, empty = false;
+    while (!seen.has(j)) { seen.add(j); const n = pos[j]; if (!n) { empty = true; break; } j = home.indexOf(n); }
+    if (!empty) loops++;
+  });
+  return loops;
+}
+const misplaced = (pos, home) => pos.filter((n, i) => n && home[i] !== n).length;
+const fewest = (pos, home) => misplaced(pos, home) + countLoops(pos, home);
+
+/** Best next move: which stall's reindeer should walk into the empty stall. */
+function bestMove(pos, home) {
+  const e = pos.indexOf(null);
+  if (home[e]) return pos.indexOf(home[e]); // the owner of the empty stall walks home
+  return pos.findIndex((n, i) => n && home[i] !== n); // break a loop
 }
 
 export function createStable({ reduce }) {
@@ -43,56 +66,90 @@ export function createStable({ reduce }) {
   key.position.set(-4, 10, 8);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -12, right: 12, top: 10, bottom: -6 });
+  Object.assign(key.shadow.camera, { left: -14, right: 14, top: 10, bottom: -6 });
   scene.add(key);
-  for (const x of [-6, 0, 6]) { const l = new THREE.PointLight('#ffb35c', 8, 10); l.position.set(x, 4.5, 2); scene.add(l); }
+  for (const x of [-8, 0, 8]) { const l = new THREE.PointLight('#ffb35c', 8, 11); l.position.set(x, 4.5, 2); scene.add(l); }
 
-  // Barn: plank floor with hay, back wall, stall dividers.
+  // Barn: plank floor with hay, back wall with planks.
   scene.add(mesh(new THREE.PlaneGeometry(60, 40).rotateX(-Math.PI / 2), clay('#8a5a3a'), 0, 0, 0));
-  for (let i = 0; i < 40; i++) put(scene, mesh(box(0.6, 0.03, 0.05), clay('#e2b85c'), (Math.random() - 0.5) * 18, 0.02, Math.random() * 6 - 2)).rotation.y = Math.random() * 3;
-  scene.add(mesh(box(30, 9, 0.4, 0.004), clay('#9a3a2a'), 0, 4.5, -3.2));
-  for (let i = -7; i <= 7; i++) scene.add(mesh(box(0.12, 9, 0.1), clay('#7a2a1e'), i * 2, 4.5, -2.95));
-  const SW = 3.4; // stall width
-  for (let i = 0; i <= STALLS; i++) {
-    const x = (i - STALLS / 2) * SW;
-    scene.add(mesh(box(0.25, 2.2, 3.2, 0.01), clay('#6b4326'), x, 1.1, -1.4));
-    scene.add(mesh(box(0.35, 0.3, 0.35), clay('#5b3826'), x, 2.3, 0.2));
+  for (let i = 0; i < 50; i++) put(scene, mesh(box(0.6, 0.03, 0.05), clay('#e2b85c'), (Math.random() - 0.5) * 24, 0.02, Math.random() * 7 - 2.5)).rotation.y = Math.random() * 3;
+  scene.add(mesh(box(36, 9, 0.4, 0.004), clay('#9a3a2a'), 0, 4.5, -3.2));
+  for (let i = -9; i <= 9; i++) scene.add(mesh(box(0.12, 9, 0.1), clay('#7a2a1e'), i * 2, 4.5, -2.95));
+
+  // Stalls are rebuilt for each puzzle, since the count changes.
+  const stallRoot = new THREE.Group();
+  scene.add(stallRoot);
+  let stalls = []; // { x, name (bucket owner or null for spare), sign, bucket, glow }
+  let deer = {}; // name -> reindeer group
+  let pos = []; // pos[i] = name of reindeer standing in stall i, or null
+  let home = []; // home[i] = name on stall i's bucket, or null for the spare stall
+
+  function buildStalls(count) {
+    stallRoot.clear();
+    stalls = [];
+    for (let i = 0; i <= count; i++) {
+      const x = (i - count / 2) * SW;
+      stallRoot.add(mesh(box(0.22, 2, 3, 0.01), clay('#6b4326'), x, 1, -1.5));
+      stallRoot.add(mesh(box(0.3, 0.28, 0.3), clay('#5b3826'), x, 2.1, 0));
+    }
+    for (let i = 0; i < count; i++) {
+      const x = (i - (count - 1) / 2) * SW;
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.65), new THREE.MeshBasicMaterial({ transparent: true }));
+      sign.position.set(x, 3.55, 0.05);
+      stallRoot.add(sign);
+      const bucket = new THREE.Group();
+      bucket.add(mesh(cyl(0.42, 0.34, 0.6), clay('#c8ccd8', { metalness: 0.5, roughness: 0.4 }), 0, 0.3, 0));
+      put(bucket, mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 30), clay('#9aa0b0', { metalness: 0.5, roughness: 0.4 }), 0, 0.6, 0)).rotation.x = Math.PI / 2;
+      bucket.position.set(x + 0.72, 0, 0.45);
+      stallRoot.add(bucket);
+      const glow = mesh(new THREE.RingGeometry(0.9, 1.1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0 }), x, 0.04, STALL_Z);
+      stallRoot.add(glow);
+      stalls.push({ x, sign, bucket, glow, food: null });
+    }
   }
 
-  // Stalls: reindeer, bucket with a name sign.
-  const stalls = [];
-  for (let i = 0; i < STALLS; i++) {
-    const x = (i - (STALLS - 1) / 2) * SW;
-    const holder = new THREE.Group();
-    holder.position.set(x, 0, 0);
-    const bucket = new THREE.Group();
-    bucket.add(mesh(cyl(0.6, 0.48, 0.9), clay('#c8ccd8', { metalness: 0.5, roughness: 0.4 }), 0, 0.45, 0));
-    put(bucket, mesh(new THREE.TorusGeometry(0.6, 0.05, 8, 30), clay('#9aa0b0', { metalness: 0.5, roughness: 0.4 }), 0, 0.9, 0)).rotation.x = Math.PI / 2;
-    const handle = mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 24, Math.PI), clay('#6a7080', { metalness: 0.6 }), 0, 0.9, 0);
-    bucket.add(handle);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.7), new THREE.MeshBasicMaterial({ transparent: true }));
-    sign.position.set(0, 3.05, 0.42);
-    holder.add(sign);
-    bucket.position.set(0, 0, 1.3);
-    holder.add(bucket);
-    scene.add(holder);
-    stalls.push({ holder, bucket, sign, deer: null, name: null, index: i });
+  function setSigns() {
+    stalls.forEach((s, i) => {
+      s.sign.material.map?.dispose();
+      s.sign.material.map = nameTexture(home[i]);
+      s.sign.material.needsUpdate = true;
+      s.bucket.visible = !!home[i];
+    });
   }
 
-  // The food Pip is holding, in a basket at the front.
-  const basket = new THREE.Group();
-  basket.add(mesh(cyl(0.8, 0.6, 0.6), clay('#c98a4b'), 0, 0.3, 0));
-  const basketHandle = mesh(new THREE.TorusGeometry(0.7, 0.06, 8, 24, Math.PI), clay('#a06a3e'), 0, 0.6, 0);
-  basket.add(basketHandle);
-  basket.position.set(0, 0, 4);
-  scene.add(basket);
-  let food = null;
+  function placeDeer() {
+    for (const d of Object.values(deer)) scene.remove(d);
+    deer = {};
+    pos.forEach((n, i) => {
+      if (!n) return;
+      const d = makeReindeer({ rudolph: n === 'Rudolph', coat: COATS[NAMES.indexOf(n)] });
+      d.scale.setScalar(0.78);
+      d.position.set(stalls[i].x, 0, STALL_Z);
+      d.userData.name = n;
+      scene.add(d);
+      deer[n] = d;
+    });
+  }
+
+  // Name tag that floats over each reindeer so players can match names to buckets.
+  const tags = {};
+  function refreshTags() {
+    for (const t of Object.values(tags)) t.parent?.remove(t);
+    for (const [n, d] of Object.entries(deer)) {
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture(n), depthTest: false }));
+      tag.scale.set(1.8, 0.6, 1);
+      tag.position.set(0, 3.25, 0.4);
+      tag.renderOrder = 5;
+      d.add(tag);
+      tags[n] = tag;
+    }
+  }
 
   // Effects
   const fx = [];
   const dot = dotTexture();
-  function hearts(at) {
-    for (let i = 0; i < (reduce ? 3 : 10); i++) {
+  function hearts(at, n = 10) {
+    for (let i = 0; i < (reduce ? 3 : n); i++) {
       const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: i % 2 ? '#ff6a8a' : '#ffd36a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       m.scale.setScalar(0.4);
       m.position.copy(at);
@@ -100,95 +157,159 @@ export function createStable({ reduce }) {
       scene.add(m); fx.push(m);
     }
   }
-  const tweens = [];
-  function tween(obj, to, { dur = 0.6, arc = 0, done } = {}) { tweens.push({ obj, from: obj.position.clone(), to, dur, arc, t: 0, done }); }
-  const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 200) : ms));
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 120) : ms));
 
-  // ---------- Round flow ----------
-  let fed = 0, wanted = null, foodKind = null, busy = true, onDone = null, eating = null, shaking = null;
-
-  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-
-  function arrange(mustInclude) {
-    // Pick five reindeer (always including the hungry one) in a fresh order.
-    const others = shuffle(NAMES.filter((n) => n !== mustInclude)).slice(0, STALLS - 1);
-    const names = shuffle([mustInclude, ...others]);
-    stalls.forEach((s, i) => {
-      if (s.deer) s.holder.remove(s.deer);
-      const n = names[i];
-      const d = makeReindeer({ rudolph: n === 'Rudolph', coat: COATS[NAMES.indexOf(n)] });
-      d.position.set(0, 0, -1.2);
-      d.rotation.y = i % 2 ? 0.55 : -0.55;
-      d.scale.setScalar(0.95);
-      s.holder.add(d);
-      s.deer = d;
-      s.name = n;
-      s.sign.material.map?.dispose();
-      s.sign.material.map = nameTexture(n);
-      s.sign.material.needsUpdate = true;
-    });
+  // ---------- Walking ----------
+  let walker = null; // { d, path: [Vector3], seg, t, done }
+  function walk(d, toX) {
+    const from = d.position.clone();
+    const path = [from, new THREE.Vector3(from.x, 0, LANE), new THREE.Vector3(toX, 0, LANE), new THREE.Vector3(toX, 0, STALL_Z)];
+    return new Promise((done) => { walker = { d, path, seg: 0, t: 0, walkT: 0, done }; });
   }
 
-  async function nextFeeding() {
-    if (fed >= FEEDINGS) return finish();
-    wanted = NAMES[Math.floor(Math.random() * NAMES.length)];
-    foodKind = FOODS[Math.floor(Math.random() * FOODS.length)];
-    arrange(wanted);
-    if (food) basket.remove(food);
-    food = foodKind.make();
-    food.position.set(0, 0.9, 0);
-    basket.add(food);
-    $('kprog').textContent = `Fed ${fed} of ${FEEDINGS}`;
-    const line = `Put the <b>${foodKind.name}</b> in <b>${wanted}'s</b> bucket!`;
-    talk('Rudolph', line);
-    busy = false;
-  }
+  // ---------- Puzzle state ----------
+  let levelIdx = 0, moves = 0, history = [], busy = true, onDone = null, active = false, startPos = [];
 
-  async function choose(i) {
-    if (busy) return;
-    const s = stalls[i];
-    if (s.name === wanted) {
-      busy = true;
-      hideTalk();
-      sfx.pop();
-      // Food flies from the basket into the bucket.
-      const wp = food.getWorldPosition(new THREE.Vector3());
-      basket.remove(food);
-      scene.add(food);
-      food.position.copy(wp);
-      const target = s.holder.position.clone().add(new THREE.Vector3(0, 0.9, 1.3));
-      await new Promise((r) => tween(food, target, { dur: 0.6, arc: 2, done: r }));
-      scene.remove(food);
-      food = null;
-      sfx.good();
-      eating = { deer: s.deer, t: 0 };
-      hearts(s.holder.position.clone().add(new THREE.Vector3(0, 2.4, 0.5)));
-      fed++;
-      addStars(2);
-      toast('★★ Yum!', 1000);
-      say(`Yum! Thank you!`);
-      await wait(1300);
-      nextFeeding();
-    } else {
-      sfx.oops();
-      shaking = { deer: s.deer, t: 0 };
-      talk('Rudolph', `That's <b>${s.name}'s</b> bucket. Look for the bucket that says <b>${wanted}</b>!`);
+  function newLevel(i) {
+    levelIdx = i;
+    const { n, loops } = LEVELS[i];
+    const names = shuffle([...NAMES.filter((x) => x !== 'Rudolph')]).slice(0, n - 1).concat('Rudolph');
+    const spare = Math.floor(Math.random() * (n + 1));
+    for (let tries = 0; tries < 500; tries++) {
+      const order = shuffle([...names]);
+      home = [...order.slice(0, spare), null, ...order.slice(spare)];
+      // Reindeer start in other reindeer's stalls; the spare stall starts empty.
+      const mixed = shuffle([...names]);
+      pos = home.map((h) => (h ? mixed.pop() : null));
+      if (misplaced(pos, home) === n && countLoops(pos, home) >= loops) break;
     }
+    startPos = [...pos];
+    buildStalls(n + 1);
+    setSigns();
+    placeDeer();
+    refreshTags();
+    moves = 0;
+    history = [];
+    resize();
+    renderTools();
+  }
+
+  function restart() {
+    pos = [...startPos];
+    placeDeer();
+    refreshTags();
+    moves = 0;
+    history = [];
+    renderTools();
+  }
+
+  function renderTools() {
+    $('moves').textContent = `Puzzle ${levelIdx + 1} of ${LEVELS.length} · Moves ${moves} · Goal ${fewest(startPos, home)}`;
+    $('undo').disabled = !history.length;
+    const home_ = pos.filter((n, i) => n && home[i] === n).length;
+    $('kprog').textContent = `${home_} of ${LEVELS[levelIdx].n} at their bucket`;
+  }
+
+  async function moveFrom(i) {
+    if (busy || i == null || i < 0 || !pos[i]) return;
+    const e = pos.indexOf(null);
+    const n = pos[i], d = deer[n];
+    busy = true;
+    hideTalk();
+    sfx.pop();
+    history.push([...pos]);
+    pos[e] = n;
+    pos[i] = null;
+    moves++;
+    renderTools();
+    await walk(d, stalls[e].x);
+    if (home[e] === n) {
+      sfx.good();
+      hearts(new THREE.Vector3(stalls[e].x, 2.6, STALL_Z + 0.5), 6);
+    }
+    busy = false;
+    if (pos.every((x, k) => !x || home[k] === x)) solved();
+  }
+
+  function undo() {
+    if (busy || !history.length) return;
+    pos = history.pop();
+    moves = Math.max(0, moves - 1);
+    placeDeer();
+    refreshTags();
+    renderTools();
+    sfx.pop();
+  }
+
+  async function solved() {
+    busy = true;
+    const par = fewest(startPos, home), perfect = moves <= par;
+    // Food lands in every bucket, then everyone munches.
+    sfx.jingle();
+    for (const s of stalls) {
+      if (!s.bucket.visible) continue;
+      const c = new THREE.Group();
+      put(c, mesh(cone(0.12, 0.6), clay('#ff8a2a'), 0, 0, 0)).rotation.z = Math.PI / 2;
+      put(c, mesh(cone(0.05, 0.25), clay(P.green), -0.38, 0, 0)).rotation.z = -Math.PI / 2;
+      c.position.set(s.x + 0.72, 4.5, 0.45);
+      stallRoot.add(c);
+      s.food = c;
+    }
+    const t0 = performance.now();
+    await new Promise((r) => {
+      const step = () => {
+        const k = Math.min(1, (performance.now() - t0) / 500);
+        for (const s of stalls) if (s.food) s.food.position.y = 4.5 - 3.9 * k * k;
+        k < 1 ? requestAnimationFrame(step) : r();
+      };
+      step();
+    });
+    sfx.star();
+    eating = 1.4;
+    stalls.forEach((s, i) => s.bucket.visible && setTimeout(() => hearts(new THREE.Vector3(s.x, 2.5, STALL_Z + 0.6)), i * 90));
+    addStars(2);
+    if (perfect) addStars(1);
+    toast(perfect ? '★★★ Perfect! Fewest moves!' : '★★ Yum! Everyone is eating!', 1800);
+    say(perfect ? 'Perfect! Everyone is eating!' : 'Yum! Everyone is eating!');
+    progress.stableLevel = Math.max(progress.stableLevel || 0, levelIdx + 1);
+    persist();
+    await wait(1600);
+    for (const s of stalls) if (s.food) { stallRoot.remove(s.food); s.food = null; }
+    const last = levelIdx === LEVELS.length - 1;
+    if (last) return finish();
+    const tip = perfect ? '' : ` You used ${moves} moves; it can be done in <b>${par}</b>. Can you find the shortcut next time?`;
+    const c = await talk('Rudolph', `Every reindeer is at the right bucket. Thank you, Pip!${tip}`, ['Next puzzle', 'Try this one again', 'Go outside']);
+    hideTalk();
+    if (c === 'Next puzzle') return startLevel(levelIdx + 1);
+    if (c === 'Try this one again') { restart(); busy = false; return; }
+    exit(true);
+  }
+
+  async function startLevel(i) {
+    newLevel(i);
+    busy = true;
+    if (i === 0) {
+      await talk('Rudolph', "Oh no, Pip! We all wandered into the <b>wrong stalls</b>, and we can only eat from the bucket with <b>our own name</b>. Tap a reindeer and it walks into the <b>empty stall</b>. Can you line us up?", ["Let's line them up!"]);
+    } else if (i === 2) {
+      await talk('Rudolph', 'Tricky! Some of us are <b>swapped</b>. Park one of us in the empty stall to make room, then the rest can walk home.', ['Got it!']);
+    } else {
+      talk('Rudolph', `Puzzle ${i + 1}: <b>${LEVELS[i].n} hungry reindeer</b>! Try to do it in <b>${fewest(startPos, home)} moves</b>.`);
+    }
+    if (i === 0 || i === 2) hideTalk();
+    busy = false;
   }
 
   async function finish() {
     busy = true;
-    $('kprog').textContent = `Fed ${fed} of ${FEEDINGS}`;
-    sfx.star();
-    setTimeout(() => sfx.jingle(), 300);
-    toast('Everyone is full!', 2000);
-    stalls.forEach((s, i) => setTimeout(() => hearts(s.holder.position.clone().add(new THREE.Vector3(0, 2.4, 0.5))), i * 120));
     progress.done.stable = true;
     persist();
-    await talk('Rudolph', "Thank you, Pip! Every reindeer has a full tummy. Now we have the energy to <b>pull Santa's sleigh</b> all night!", ['Back outside', 'Feed them again']).then((c) => {
-      hideTalk();
-      if (c === 'Feed them again') { fed = 0; nextFeeding(); } else exit(true);
-    });
+    sfx.star();
+    setTimeout(() => sfx.jingle(), 300);
+    toast('Every puzzle solved!', 2000);
+    const c = await talk('Rudolph', "You solved every stable puzzle! All nine of us are full, and we have the energy to <b>pull Santa's sleigh</b> all night!", ['Back outside', 'Play again']);
+    hideTalk();
+    if (c === 'Play again') return startLevel(0);
+    exit(true);
   }
 
   function exit(finished) {
@@ -196,57 +317,85 @@ export function createStable({ reduce }) {
     $('kbar').hidden = true;
     $('tools').hidden = true;
     busy = true;
+    document.body.style.cursor = '';
     const cb = onDone;
     onDone = null;
     cb?.(finished);
   }
 
   // ---------- Input ----------
-  const ray = new THREE.Raycaster();
+  const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   function stallAt(ndc) {
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(stalls.map((s) => s.holder), true)[0];
-    if (!hit) return null;
-    let o = hit.object;
-    while (o && !stalls.some((s) => s.holder === o)) o = o.parent;
-    return o ? stalls.findIndex((s) => s.holder === o) : null;
+    const hit = ray.intersectObjects(Object.values(deer), true)[0];
+    if (hit) {
+      let o = hit.object;
+      while (o && !o.userData.name) o = o.parent;
+      if (o) return pos.indexOf(o.userData.name);
+    }
+    const p = ray.ray.intersectPlane(floor, new THREE.Vector3());
+    if (!p || p.z > 0.8 || p.z < -3) return null;
+    const i = stalls.findIndex((s) => Math.abs(p.x - s.x) < SW / 2);
+    return i < 0 ? null : i;
   }
-  function pointerDown(ndc) { const i = stallAt(ndc); if (i != null) choose(i); }
   let hover = null;
-  function pointerMove(ndc) { hover = stallAt(ndc); document.body.style.cursor = hover != null && !busy ? 'pointer' : ''; }
+  function pointerDown(ndc) { const i = stallAt(ndc); if (i != null && pos[i]) moveFrom(i); }
+  function pointerMove(ndc) { hover = stallAt(ndc); document.body.style.cursor = hover != null && pos[hover] && !busy ? 'pointer' : ''; }
   function pointerUp() {}
-  function keyDown(e) { const n = parseInt(e.key, 10); if (n >= 1 && n <= STALLS) choose(n - 1); }
-  let active = false;
-  $('leave').addEventListener('click', () => { if (onDone && active) { active = false; hideTalk(); exit(false); } });
+  function keyDown(e) {
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= stalls.length) moveFrom(n - 1);
+    if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) undo();
+  }
+  $('undo').addEventListener('click', () => { if (active) undo(); });
+  $('restart').addEventListener('click', () => { if (active && !busy) { sfx.pop(); restart(); } });
+  $('leave').addEventListener('click', () => { if (onDone && active) { hideTalk(); exit(false); } });
 
+  let eating = 0;
   function update(dt, t) {
-    for (let k = tweens.length - 1; k >= 0; k--) {
-      const w = tweens[k];
-      w.t = Math.min(1, w.t + dt / w.dur);
-      const e = w.t < 0.5 ? 2 * w.t * w.t : 1 - (-2 * w.t + 2) ** 2 / 2;
-      w.obj.position.lerpVectors(w.from, w.to, e);
-      w.obj.position.y += Math.sin(Math.PI * e) * w.arc;
-      w.obj.rotation.z += dt * 8;
-      if (w.t >= 1) { tweens.splice(k, 1); w.done?.(); }
+    if (walker) {
+      const w = walker, a = w.path[w.seg], b = w.path[w.seg + 1];
+      const len = Math.max(0.01, a.distanceTo(b));
+      w.t += (dt * 5.5) / len;
+      w.walkT += dt * 12;
+      const k = Math.min(1, w.t);
+      w.d.position.lerpVectors(a, b, k);
+      const dir = b.clone().sub(a);
+      if (dir.lengthSq() > 1e-4) {
+        let diff = Math.atan2(dir.x, dir.z) - w.d.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        w.d.rotation.y += diff * Math.min(1, dt * 14);
+      }
+      animate(w.d, t, { moving: true, walkT: w.walkT, reduce });
+      if (k >= 1) {
+        w.seg++;
+        w.t = 0;
+        if (w.seg >= w.path.length - 1) { walker = null; w.d.userData.turnHome = true; w.done(); }
+      }
     }
+    for (const d of Object.values(deer)) {
+      if (walker && walker.d === d) continue;
+      // Turn to face the front after walking in.
+      let diff = -d.rotation.y;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      d.rotation.y += diff * Math.min(1, dt * 6);
+      animate(d, t, { reduce });
+      if (eating > 0) d.userData.head.rotation.x = 0.5 + Math.sin(t * 18) * 0.15;
+    }
+    if (eating > 0) {
+      eating -= dt;
+      if (eating <= 0) for (const d of Object.values(deer)) d.userData.head.rotation.x = 0;
+    }
+    // Glow under the empty stall, and highlight the reindeer you are pointing at.
+    const e = pos.indexOf(null);
     stalls.forEach((s, i) => {
-      if (!s.deer) return;
-      animate(s.deer, t, { reduce });
-      const lift = hover === i && !busy ? 0.15 : 0;
-      s.bucket.position.y += (lift - s.bucket.position.y) * Math.min(1, dt * 12);
+      const want = i === e && !busy ? 0.55 + (reduce ? 0 : Math.sin(t * 4) * 0.25) : 0;
+      s.glow.material.opacity += (want - s.glow.material.opacity) * Math.min(1, dt * 8);
     });
-    if (eating) {
-      eating.t += dt;
-      const h = eating.deer.userData.head;
-      h.rotation.x = 0.6 + Math.sin(eating.t * 18) * 0.15; // munching into the bucket
-      if (eating.t > 1.1) { h.rotation.x = 0; eating = null; }
+    for (const [n, d] of Object.entries(deer)) {
+      const lift = hover != null && pos[hover] === n && !busy ? 0.12 : 0;
+      d.position.y += (lift - d.position.y) * Math.min(1, dt * 12);
     }
-    if (shaking) {
-      shaking.t += dt;
-      shaking.deer.userData.head.rotation.y = Math.sin(shaking.t * 25) * 0.35 * (1 - shaking.t / 0.6);
-      if (shaking.t > 0.6) { shaking.deer.userData.head.rotation.y = 0; shaking = null; }
-    }
-    if (food && !reduce) { food.rotation.y += dt; food.position.y = 0.9 + Math.sin(t * 3) * 0.08; }
     for (let k = fx.length - 1; k >= 0; k--) {
       const m = fx[k], u = m.userData;
       u.life -= dt;
@@ -254,14 +403,15 @@ export function createStable({ reduce }) {
       m.material.opacity = Math.max(0, u.life / u.max);
       if (u.life <= 0) { scene.remove(m); fx.splice(k, 1); }
     }
-    camera.lookAt(0, 1.4, 0);
   }
 
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     const halfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const dist = Math.max(4.5 / halfV, 9.5 / (halfV * camera.aspect));
-    camera.position.set(0, 1.4 + dist * 0.45, dist * 0.9);
+    const halfW = (stalls.length || 6) * SW / 2 + 0.6;
+    const dist = Math.max(4.6 / halfV, halfW / (halfV * camera.aspect));
+    camera.position.set(0, 1.5 + dist * 0.42, 1 + dist * 0.9);
+    camera.lookAt(0, 0.9, 0);
     camera.updateProjectionMatrix();
   }
 
@@ -272,20 +422,18 @@ export function createStable({ reduce }) {
     setAction(null);
     showPad(false);
     $('tools').hidden = false;
-    for (const id of ['moves', 'undo', 'restart']) $(id).hidden = true;
+    for (const id of ['moves', 'undo', 'restart']) $(id).hidden = false;
     $('kbar').hidden = false;
     $('oven').hidden = true;
     $('cutters').hidden = true;
-    setHint('Tap the bucket with the right name, or press 1 to 5');
-    resize();
-    fed = 0;
-    busy = true;
-    arrange('Rudolph');
-    await talk('Rudolph', "Hi Pip! We're so hungry after all that flying practice. I'll tell you <b>who is hungry</b>. Put the food in the <b>bucket with their name</b> on it!", ["Let's feed them!"]);
-    hideTalk();
-    nextFeeding();
+    setHint('Tap a reindeer to walk it into the empty stall, or press its stall number (1, 2, 3...). Ctrl+Z undoes.');
+    const resume = Math.min(progress.stableLevel || 0, LEVELS.length - 1);
+    startLevel(progress.done.stable ? 0 : resume);
   }
 
-  const debug = { wanted: () => wanted, names: () => stalls.map((s) => s.name), choose, busy: () => busy, fed: () => fed };
+  const debug = {
+    pos: () => [...pos], home: () => [...home], busy: () => busy, level: () => levelIdx, moves: () => moves,
+    best: () => bestMove(pos, home), par: () => fewest(startPos, home), moveFrom
+  };
   return { scene, camera, start, update, pointerDown, pointerMove, pointerUp, keyDown, resize, debug };
 }

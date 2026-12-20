@@ -351,8 +351,8 @@ export function createWorkshop({ reduce }) {
     if (map[k.toLowerCase()]) tryMove(selected, map[k.toLowerCase()]);
     if (k.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) undo();
   }
-  $('undo').addEventListener('click', undo);
-  $('restart').addEventListener('click', () => { if (!busy) { sfx.pop(); loadLevel(levelIdx, { drop: true }); } });
+  $('undo').addEventListener('click', () => { if (active) undo(); });
+  $('restart').addEventListener('click', () => { if (active && !busy) { sfx.pop(); loadLevel(levelIdx, { drop: true }); } });
   $('leave').addEventListener('click', () => { if (active) finish(false); });
 
   // ---------- Frame update ----------
