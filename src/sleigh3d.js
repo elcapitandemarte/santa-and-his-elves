@@ -260,15 +260,16 @@ export function createSleigh({ reduce }) {
   }
 
   function fallTime() {
-    const vy = 1.5, h = pos.y + 0.6 - ROOF_Y;
-    return (vy + Math.sqrt(vy * vy + 2 * GRAVITY * h)) / GRAVITY;
+    const h = pos.y + 0.4 - ROOF_Y;
+    return Math.sqrt(2 * h / GRAVITY);
   }
-  // Where would a present land if dropped now, and is the laser locked on?
+  // Presents drop straight down, so they land right under the sleigh: what you see
+  // under the sleigh is where it goes. Is the laser locked on to the right house?
   function predict() {
-    const t = fallTime(), v = speed * slowMul;
-    const raw = new THREE.Vector3(pos.x + vx * t, ROOF_Y, pos.z - 0.3 + (vz - v) * t);
+    const t = fallTime();
+    const raw = new THREE.Vector3(pos.x, ROOF_Y, pos.z);
     const n = target(), hx = houseX(n), hz = houseZ(n);
-    const lock = Math.abs(raw.x - hx) < HW / 2 + 1.1 && Math.abs(raw.z - hz) < HD / 2 + 1.4;
+    const lock = Math.abs(raw.x - hx) < HW / 2 + 1.4 && Math.abs(raw.z - hz) < HD / 2 + 1.6;
     return { raw, lock, aim: new THREE.Vector3(hx, ROOF_Y, hz), t };
   }
 
@@ -276,14 +277,13 @@ export function createSleigh({ reduce }) {
     if (state !== 'fly' || falling) return;
     sfx.pop();
     const p = present(...[[P.red, P.gold], [P.blue, P.cream], [P.green, P.red], [P.pink, P.cream]][progress.sleighCount % 4], 0.55);
-    p.position.set(pos.x, pos.y + 0.4, pos.z - 0.3);
+    p.position.set(pos.x, pos.y + 0.4, pos.z);
     scene.add(p);
     const { lock, aim, t } = predict();
-    const v = speed * slowMul;
-    // Laser guidance: a locked-on present flies straight to the chimney.
+    // Laser guidance: a locked-on present glides onto the chimney.
     const vel = lock
-      ? new THREE.Vector3((aim.x - p.position.x) / t, 1.5, (aim.z - p.position.z) / t)
-      : new THREE.Vector3(vx, 1.5, vz - v);
+      ? new THREE.Vector3((aim.x - p.position.x) / t, 0, (aim.z - p.position.z) / t)
+      : new THREE.Vector3(0, 0, 0);
     falling = { aim: aim.clone(), lock, obj: p, vel, spin: new THREE.Vector3(Math.random() * 4 - 2, Math.random() * 4 - 2, 0) };
   }
 
@@ -380,6 +380,7 @@ export function createSleigh({ reduce }) {
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'enter') drop();
     if (k === 'shift') setSlow(!slow);
+    if (k === 'v') toggleView();
     const d = { arrowleft: 'l', a: 'l', arrowright: 'r', d: 'r', arrowup: 'u', w: 'u', arrowdown: 'b', s: 'b' }[k];
     if (d) { keys[d] = 1; steerTo = null; }
   }
@@ -400,12 +401,18 @@ export function createSleigh({ reduce }) {
     sfx.pop();
     if (state === 'fly') toast(on ? 'Rudolph slows down for you!' : 'Full speed ahead!', 900);
   }
+  function toggleView() {
+    view = view === 'behind' ? 'top' : 'behind';
+    $('view').textContent = view === 'behind' ? 'View: behind' : 'View: top';
+    sfx.pop();
+  }
+  $('view').addEventListener('click', () => { if (onDone) toggleView(); });
   $('drop').addEventListener('click', () => { if (onDone) drop(); });
   $('slow').addEventListener('click', () => { if (onDone) setSlow(!slow); });
   $('leave').addEventListener('click', () => { if (onDone && !$('sbar').hidden) { hideTalk(); exit(false); } });
 
   // ---------- Frame ----------
-  let trailT = 0, bank = 0, yaw = 0, lastLand = null;
+  let trailT = 0, bank = 0, yaw = 0, lastLand = null, view = 'behind';
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), lookGoal = new THREE.Vector3();
   function update(dt, t) {
     slowMul += ((slow ? 0.5 : 1) - slowMul) * damp(dt, 4);
@@ -424,7 +431,7 @@ export function createSleigh({ reduce }) {
       oz = THREE.MathUtils.clamp(oz + vz * dt, OZ_MIN, OZ_MAX);
       if (Math.abs(pos.x) >= X_MAX) vx = 0;
       // The target house scrolled off the bottom of the screen? Loop around.
-      if (!falling && houseZ(target()) > scrollZ + 9) resolve(null, new THREE.Vector3(pos.x, 1, pos.z));
+      if (!falling && houseZ(target()) > scrollZ + OZ_MAX + 3) resolve(null, new THREE.Vector3(pos.x, 1, pos.z));
     } else if (state === 'swoop' && swoop) {
       swoop.t = Math.min(1, swoop.t + dt / swoop.dur);
       const e = ease(swoop.t);
@@ -508,8 +515,15 @@ export function createSleigh({ reduce }) {
     moon.target.position.set(pos.x, 0, pos.z - 12);
 
     // Top-down camera that scrolls with the map, tilted just a little.
-    camPos.set(0, 40 + camExtra, scrollZ + 11);
-    lookGoal.set(0, 0, scrollZ - 9);
+    if (view === 'behind') {
+      // Above and just behind the sleigh, following it, so the spot under it is easy to judge.
+      camPos.set(pos.x * 0.85, pos.y + 13 + camExtra * 0.5, pos.z + 9 + camExtra * 0.4);
+      lookGoal.set(pos.x * 0.9, 0, pos.z - 7);
+    } else {
+      // Straight down over the sleigh.
+      camPos.set(pos.x * 0.6, 34 + camExtra, scrollZ + 3);
+      lookGoal.set(pos.x * 0.6, 0, scrollZ - 3);
+    }
     if (snapCam) { camera.position.copy(camPos); camLook.copy(lookGoal); snapCam = false; }
     camera.position.lerp(camPos, damp(dt, 5));
     camLook.lerp(lookGoal, damp(dt, 6));
@@ -538,7 +552,7 @@ export function createSleigh({ reduce }) {
     for (const id of ['moves', 'undo', 'restart']) $(id).hidden = true;
     $('sbar').hidden = false;
     $('steer').hidden = false;
-    setHint('Fly with the mouse, a drag, or the arrow keys. Drop with a click, a tap or Space. Shift asks Rudolph to slow down.');
+    setHint('Fly with the mouse, a drag, or the arrow keys. Presents drop straight down: line the sleigh up over the house. Space drops, Shift slows down, V changes the view.');
     resize();
     speed = 6;
     streak = 0;
