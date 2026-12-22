@@ -1,0 +1,9 @@
+{
+  "appId": "com.elcapitandemarte.santaelves",
+  "appName": "Santa and His Elves",
+  "webDir": "dist-android",
+  "backgroundColor": "#1b2340",
+  "plugins": {
+    "SystemBars": { "hidden": true, "insetsHandling": "css" }
+  }
+}

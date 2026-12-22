@@ -10,6 +10,21 @@ npm run dev      # opens a local dev server
 npm run build    # builds the game into dist/
 ```
 
+## Android app
+
+The same game, wrapped with [Capacitor](https://capacitorjs.com/docs/android). Needs Node 22+, JDK 21 and the Android SDK (platform 36).
+
+```bash
+npm run build:android                    # builds the game into the Android project
+cd android && ./gradlew bundleRelease    # app/build/outputs/bundle/release/app-release.aab
+```
+
+- `vite.config.js` renames Rudolph and Frosty in this build only, because both names are trademarks.
+- For a signed build, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `android/keystore.properties`. Never commit it or the key: this repository is public.
+- Raise `versionCode` in `android/app/build.gradle` for every upload to Google Play.
+- `store/` has the Play listing text and pictures. `docs/PRIVACY.md` is the privacy policy the listing links to.
+- `src/native.js`: text-to-speech and the back button on Android
+
 ## What's in here
 
 - `src/main.js`: boot, the village you walk around, switching into stations

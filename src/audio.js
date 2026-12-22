@@ -1,5 +1,7 @@
 // Sound: synthesized sleigh-bell effects, a soft music-box carol, and spoken
 // narration so children who are still learning to read can play alone.
+import { isNative, nativeSay, nativeHush } from './native.js';
+
 let ctx = null, master = null, musicGain = null, musicTimer = null;
 const state = { muted: false, voice: true };
 try {
@@ -114,8 +116,18 @@ export function setMuted(m) {
   state.muted = m;
   save();
   if (master) master.gain.value = m ? 0 : 0.8;
-  if (m) speechSynthesis?.cancel();
+  if (m) hush();
 }
+function hush() {
+  if (isNative) nativeHush();
+  else window.speechSynthesis?.cancel();
+}
+
+// Go quiet when the app or tab is in the background, and pick up again after.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hush(); ctx?.suspend(); }
+  else ctx?.resume();
+});
 export const isMuted = () => state.muted;
 
 let voice = null;
@@ -131,9 +143,12 @@ if (window.speechSynthesis) {
 
 /** Read a line aloud in a warm, slightly higher voice. Markup is stripped. */
 export function say(text) {
-  if (state.muted || !state.voice || !window.speechSynthesis) return;
+  if (state.muted || !state.voice) return;
+  const plain = text.replace(/<[^>]+>/g, '');
+  if (isNative) return nativeSay(plain);
+  if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g, ''));
+  const u = new SpeechSynthesisUtterance(plain);
   if (voice) u.voice = voice;
   u.rate = 0.95;
   u.pitch = 1.15;

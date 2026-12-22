@@ -1,5 +1,9 @@
 // Game entry: renderer, the village you walk around, and switching into stations.
 import * as THREE from 'three';
+import '@fontsource/baloo-2/latin-500.css';
+import '@fontsource/baloo-2/latin-600.css';
+import '@fontsource/baloo-2/latin-700.css';
+import '@fontsource/baloo-2/latin-800.css';
 import { buildVillage, BOUNDS } from './village.js';
 import { animate } from './characters.js';
 import { createWorkshop } from './workshop.js';
@@ -8,6 +12,7 @@ import { createSleigh } from './sleigh3d.js';
 import { createStable } from './stable.js';
 import { createPoseParty } from './pose.js';
 import { createSnowball } from './snowball.js';
+import { onBack } from './native.js';
 import { unlock, startMusic, sfx } from './audio.js';
 import { talk, hideTalk, setPlace, setHint, setAction, runAction, hasAction, showPad, toast, addStars, progress, persist } from './ui.js';
 
@@ -239,6 +244,7 @@ async function enterStation(s) {
   setAction(null);
   sfx.jingle();
   await fadeTo(1);
+  document.getElementById('kprog').textContent = '';
   mode = 'station';
   active = station;
   document.body.dataset.mode = 'station';
@@ -322,6 +328,13 @@ addEventListener('resize', () => {
   stable.resize();
   pose.resize();
   snowball.resize();
+});
+
+// Android back: leave a station first, then the app.
+onBack(() => {
+  if (mode !== 'station') return false;
+  document.getElementById('leave').click();
+  return true;
 });
 
 // Test hook: ?debug exposes internals for automated play-throughs.
