@@ -337,7 +337,7 @@ export function createStable({ reduce }) {
     sfx.star();
     setTimeout(() => sfx.jingle(), 300);
     toast('Every puzzle solved!', 2000);
-    const c = await talk('Rudolph', "You solved every stable puzzle! All nine of us are full, and we have the energy to <b>pull Santa's sleigh</b> all night!", ['Back outside', 'Play again']);
+    const c = await talk('Rudolph', "You solved every stable puzzle! Everyone is full, and we have the energy to <b>pull Santa's sleigh</b> all night!", ['Back outside', 'Play again']);
     hideTalk();
     if (c === 'Play again') return startLevel(0);
     exit(true);

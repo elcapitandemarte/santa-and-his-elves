@@ -34,7 +34,7 @@ cd android && ./gradlew bundleRelease    # app/build/outputs/bundle/release/app-
 - `src/workshop.js`: Toy Workshop "Pack the Sleigh" sliding puzzle (presents slide until they bump something; fit them all in the sleigh)
 - `src/kitchen.js`: Mrs. Claus' Kitchen: roll the dough, cut shapes, bake, add chocolate chips
 - `src/sleigh3d.js`: Sleigh Delivery: top-down scrolling flight over a neighborhood with spread-out houses, fly in four directions, two blocks of 25; laser targeting, Rudolph slow-down, glowing nose
-- `src/stable.js`: Reindeer Stable line-up puzzle: lines of reindeer in each stall, only the front one can move; optional Help! spare stall. Levels from `node tools/gen-stable.mjs > src/stable-levels.js` (each solvable, with its fewest moves)
+- `src/stable.js`: Reindeer Stable line-up puzzle: lines of reindeer in each stall (5 puzzles), only the front one can move; optional Help! spare stall. Levels from `node tools/gen-stable.mjs > src/stable-levels.js` (each solvable, with its fewest moves)
 - `src/pose.js`: Elf Pose Party: hide in a new spot with a new pose each night to make the kids happy, 2 stars each
 - `src/snowball.js`: Snowball Fight (ask Frosty): Team Holly vs Team Frost, hit the targets on the other team's elves, duck to hide
 - `src/slide.js`: the puzzle rules and a solver
