@@ -1,0 +1,12 @@
+# Chat server for "Santa and His Elves": lets kids type questions to the characters.
+# Deploy: npm install && npx wrangler secret put ANTHROPIC_API_KEY && npm run deploy
+name = "npole-chat"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Web pages allowed to call this server, comma separated. "*" allows any.
+ALLOWED_ORIGINS = "*"
+# Messages one visitor may send in 10 minutes.
+PER_VISITOR_LIMIT = "30"

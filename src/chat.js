@@ -1,8 +1,9 @@
 // Talk back to the characters: each one has a set of questions to tap, about
 // themselves, Christmas, and about you (your name, your outfit, your stars).
-import { talk } from './ui.js';
-import { progress } from './ui.js';
+import { talk, progress } from './ui.js';
 import { byItem, elfName } from './look.js';
+import { buildSystem, cleanHistory, FALLBACK_LINE } from './persona.js';
+import { sfx } from './audio.js';
 
 const worn = (slot) => byItem[progress.wear?.[slot]]?.name.toLowerCase() ?? '';
 const doneCount = () => ['workshop', 'kitchen', 'stable', 'sleigh', 'pose', 'snowball'].filter((k) => progress.done[k]).length;
@@ -83,6 +84,79 @@ export const QUESTIONS = {
   ]
 };
 
+// ---------- Type anything: AI answers ----------
+// On the play link the viewer's own Claude answers (the page's "sample" capability).
+// Other builds use the chat server in worker/ when VITE_CHAT_URL is set at build time.
+// With neither (the Google Play build), the button never appears.
+const CHAT_URL = import.meta.env.VITE_CHAT_URL || '';
+let sample = null, aiOff = false;
+if (window.claude?.use) window.claude.use('sample').then((s) => { sample = s; }).catch(() => {});
+export const aiReady = () => !aiOff && (!!sample || !!CHAT_URL);
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const STATION = { workshop: 'packing the sleigh in the Toy Workshop', kitchen: 'baking cookies', stable: 'feeding the reindeer', sleigh: 'delivering presents', pose: 'the Elf Pose Party', snowball: 'a snowball fight' };
+function gameFacts() {
+  return {
+    name: elfName(),
+    outfit: Object.values(progress.wear || {}).map((id) => byItem[id]?.name).filter((n) => n && !/^(No |Nothing|Elf nose)/.test(n)).join(', '),
+    stars: progress.stars,
+    done: Object.keys(STATION).filter((k) => progress.done[k]).map((k) => STATION[k])
+  };
+}
+
+const histories = {};
+async function askAI(id, question) {
+  const h = (histories[id] ||= []);
+  h.push({ role: 'user', content: question });
+  const messages = cleanHistory(h);
+  let text;
+  try {
+    if (sample) {
+      // sample has no system prompt, so the rules lead the first message.
+      const sys = buildSystem(id, gameFacts());
+      const input = messages.map((m, i) => i === 0 ? { role: 'user', content: `${sys}\n\nReply only with what you say to the child, in character.\n\nThe child says: ${m.content}` } : m);
+      text = (await sample(input, { modelTier: 'default', cache: false })).text;
+    } else {
+      const r = await fetch(CHAT_URL.replace(/\/$/, '') + '/chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ character: id, game: gameFacts(), history: messages })
+      });
+      if (r.status === 429) throw Object.assign(new Error('busy'), { code: 'rate_limited' });
+      if (!r.ok) throw new Error('chat ' + r.status);
+      text = (await r.json()).text;
+    }
+  } catch (e) {
+    h.pop();
+    if (e?.code === 'not_granted') { aiOff = true; return null; }
+    return e?.code === 'rate_limited' ? 'Phew, I need a little rest! Ask me again in a few minutes.' : 'Oh dear, the North Pole radio is fuzzy right now. Try again in a little while!';
+  }
+  text = String(text || FALLBACK_LINE).replace(/\s+/g, ' ').trim().slice(0, 500);
+  h.push({ role: 'assistant', content: text });
+  if (h.length > 12) h.splice(0, h.length - 12);
+  return text;
+}
+
+// A text box in the speech bubble. Resolves the typed question, or null for Back.
+function askBox(name) {
+  talk(name, 'Type your question!');
+  const choices = document.getElementById('choices');
+  choices.innerHTML = '<form id="askForm"><input id="askIn" maxlength="200" autocomplete="off" placeholder="Ask me anything..." aria-label="Your question"><button type="submit">Ask</button><button type="button" id="askBack">Back</button></form>';
+  const input = document.getElementById('askIn');
+  setTimeout(() => input.focus(), 50);
+  return new Promise((resolve) => {
+    document.getElementById('askForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q) { sfx.oops(); input.focus(); return; }
+      sfx.pop();
+      resolve(q);
+    });
+    document.getElementById('askBack').addEventListener('click', () => { sfx.pop(); resolve(null); });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') resolve(null); });
+  });
+}
+
+const ASK = 'Ask anything!';
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const asked = {};
 
@@ -98,8 +172,16 @@ export async function chat(id, name, opening, extras = []) {
   for (;;) {
     if (left.length < 3) left = asked[id] = shuffle([...all]);
     const offer = left.slice(0, 3);
-    const c = await talk(name, text, [...extras, ...offer.map((x) => x.q), 'Bye!']);
+    const c = await talk(name, text, [...extras, ...(aiReady() ? [ASK] : []), ...offer.map((x) => x.q), 'Bye!']);
     if (c === 'Bye!' || extras.includes(c)) return c;
+    if (c === ASK) {
+      const q = await askBox(name);
+      if (q == null) { text = 'What else would you like to know?'; continue; }
+      talk(name, '<i>Hmm, let me think...</i>');
+      const a = await askAI(id, q);
+      text = a == null ? 'What else would you like to know?' : esc(a);
+      continue;
+    }
     const pick = offer.find((x) => x.q === c);
     left.splice(left.indexOf(pick), 1);
     text = pick.a();

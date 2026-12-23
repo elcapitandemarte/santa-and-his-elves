@@ -41,3 +41,20 @@ Arrow keys or WASD to walk, tap or click the snow to walk there, Space to talk o
 2. Explorable village and Toy Workshop (done)
 3. Kitchen, Reindeer Stable, Sleigh Delivery, Elf Pose Party, Snowball Fight (done); trivia and sing-alongs (next)
 4. Polish, web release and a downloadable Windows desktop app
+
+## Ask anything (AI chat)
+
+Talking to a character offers **Ask anything!**, where kids type their own question and the character answers in a few kind, simple sentences. The personalities and safety rules are in `src/persona.js`.
+
+- **Play link on claude.ai:** answers come from the viewer's own Claude (the page's `sample` capability). Nothing to set up.
+- **Other web or desktop builds:** run the chat server in `worker/` (a Cloudflare Worker that keeps the API key secret and stores nothing), then build with its address:
+  ```
+  cd worker && npm install
+  npx wrangler secret put ANTHROPIC_API_KEY   # key from https://platform.claude.com
+  npm run deploy                              # prints https://npole-chat.<you>.workers.dev
+  cd .. && VITE_CHAT_URL=https://npole-chat.<you>.workers.dev npm run build
+  ```
+  It uses `claude-opus-5-6` at low effort; set a `MODEL` var in `worker/wrangler.toml` to change it. `ALLOWED_ORIGINS` and `PER_VISITOR_LIMIT` limit who can call it and how often.
+- **Google Play build:** build without `VITE_CHAT_URL`. The button never appears and nothing leaves the device.
+
+What a chat sends: the character, the typed question and the last few turns with that character, plus the elf's game name, outfit, star count and finished games. No device ID, real name or location.
