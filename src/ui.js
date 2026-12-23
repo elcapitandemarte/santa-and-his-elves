@@ -27,7 +27,7 @@ export function talk(name, text, options = []) {
   options = options.map(named);
   who.textContent = name ? named(name) + ':' : '';
   line.innerHTML = text;
-  choices.innerHTML = options.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join('');
+  choices.innerHTML = options.map((o, i) => `<button data-i="${i}"${o === "Ask anything!" ? " data-ask" : ""}>${esc(o)}</button>`).join("");
   bubble.classList.add('on');
   say((name ? name + ' says: ' : '') + text);
   if (!options.length) return Promise.resolve(null);

@@ -8,10 +8,17 @@ const STORE_LINES = [
   ['and it helps Santa see in fog and snow.', 'and it makes a very cozy <b>night-light</b> in the stable.'],
   ['The moment they put it on, I came to <b>life</b>!', 'It keeps the <b>snowflakes</b> out of my eyes!']
 ];
+// No AI chat in the Google Play build, even if VITE_CHAT_URL is set. The privacy policy and
+// Play's data safety answers say nothing leaves the device, and the players are children.
+const NO_CHAT = [
+  ['(!!sample || !!CHAT_URL)', 'false'],
+  ['if (c === ASK) {', 'if (false) {'],
+  ["if (window.claude?.use) ", 'if (false) ']
+];
 const storeLines = (code, id) => {
   if (!id.endsWith('/src/chat.js')) return code;
-  for (const [from, to] of STORE_LINES) {
-    if (!code.includes(from)) throw new Error(`store-names: line changed in chat.js, update STORE_LINES: ${from}`);
+  for (const [from, to] of [...STORE_LINES, ...NO_CHAT]) {
+    if (!code.includes(from)) throw new Error(`store-names: line changed in chat.js, update vite.config.js: ${from}`);
     code = code.replace(from, to);
   }
   return code;

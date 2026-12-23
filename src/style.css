@@ -174,3 +174,8 @@ body[data-mode=station] .shopbtn { display: none; }
 #privacy p { margin: 0; font-size: 15px; text-align: left; }
 .screen { overflow-y: auto; }
 @media (max-height: 500px) { .card { padding: 18px 26px 10px; } .card p { margin-bottom: 12px; font-size: 17px; } #privacy { margin-top: 4px; } }
+/* Ask anything: the text box in the speech bubble */
+#askForm { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; width: 100%; }
+#askIn { flex: 1 1 260px; font: inherit; font-size: 21px; font-weight: 700; color: var(--ink); border: 3px solid #d8c8b8; border-radius: 999px; padding: 6px 18px; min-height: 48px; background: #fff; user-select: text; -webkit-user-select: text; }
+#askIn:focus { outline: none; border-color: var(--green); }
+#choices button[data-ask] { background: #8a4ad8; box-shadow: 0 4px 0 #4e2388; }
