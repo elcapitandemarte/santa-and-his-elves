@@ -1,6 +1,6 @@
 // Mrs. Claus's Kitchen: bake cookies for Santa in four steps.
 //   1. Roll the dough: drag the rolling pin back and forth until the dough is flat.
-//   2. Shape them out: pick a cookie cutter and stamp six cookies (they can't overlap).
+//   2. Shape them out: pick a cookie cutter and stamp four cookies (they can't overlap).
 //   3. Bake: take the tray out when the needle is in the golden zone.
 //   4. Add chocolate chips: tap each cookie until it has four chips.
 import * as THREE from 'three';
@@ -11,7 +11,7 @@ import { sfx } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const DOUGH = new THREE.Color('#f3dcae'), GOLDEN = new THREE.Color('#d9963a'), BURNT = new THREE.Color('#5a3418');
-const NEED_COOKIES = 6, NEED_CHIPS = 4;
+const NEED_COOKIES = 4, NEED_CHIPS = 4;
 const GOLD_ZONE = [0.55, 0.78];
 
 // ---------- Cookie shapes (flat 2D outlines, extruded into thick clay cookies) ----------
@@ -213,7 +213,7 @@ export function createKitchen({ reduce }) {
   // Step 2: cut
   function startCut() {
     step = 'cut';
-    // Flatten the dough into a sheet sized for six cookies.
+    // Flatten the dough into a sheet sized for four cookies.
     dough.geometry = new THREE.CylinderGeometry(1, 1, 1, 48);
     dough.scale.set(3, 0.18, 2.1);
     dough.position.y = 0.1;
@@ -274,7 +274,7 @@ export function createKitchen({ reduce }) {
     $('cutters').hidden = true;
     work.remove(cutterObj);
     sfx.good();
-    toast('Six cookies!', 1200);
+    toast('Four cookies!', 1200);
     addStars(1);
     await wait(500);
     // Scraps vanish in a puff; cookies hop onto the baking tray.
@@ -286,7 +286,7 @@ export function createKitchen({ reduce }) {
     tray.position.set(0, 0, 0.2);
     work.add(tray);
     cookies.forEach((c, i) => {
-      const x = -1.75 + (i % 3) * 1.75, z = -0.55 + Math.floor(i / 3) * 1.4;
+      const x = -0.9 + (i % 2) * 1.8, z = -0.55 + Math.floor(i / 2) * 1.4;
       setTimeout(() => { sfx.pop(); tween(c, new THREE.Vector3(x, 0.12, z), { dur: 0.45, arc: 0.9 }); }, i * 110);
       c.userData.home = new THREE.Vector3(x, 0.12, z);
     });
@@ -422,7 +422,7 @@ export function createKitchen({ reduce }) {
     await wait(1500);
     sparkle(new THREE.Vector3(-1.2, 1.4, 2.2), '#ffffff', 30);
     const extra = perfectBake ? ' And baked to a perfect golden brown!' : '';
-    await talk('Mrs. Claus', `Six chocolate chip cookies and a glass of milk, just the way Santa likes them!${extra} Thank you, Pip!`, ['Back outside', 'Bake again']).then((c) => {
+    await talk('Mrs. Claus', `Four chocolate chip cookies and a glass of milk, just the way Santa likes them!${extra} Thank you, Pip!`, ['Back outside', 'Bake again']).then((c) => {
       hideTalk();
       if (c === 'Bake again') begin(false);
       else finish();
