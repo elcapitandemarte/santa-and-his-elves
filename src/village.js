@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clay, glow, mesh, put, ball, cone, box, cyl, stripes, dotTexture, palette as P } from './clay.js';
 import { makeElf, makeSanta, makeMrsClaus, makeReindeer, makeSnowman } from './characters.js';
+import { myElf } from './look.js';
 
 export const BOUNDS = 21;
 
@@ -229,7 +230,7 @@ export function buildVillage() {
   scene.add(snow);
 
   // Cast
-  const pip = makeElf();
+  const pip = myElf(makeElf());
   pip.position.set(0, 0, 10);
   pip.rotation.y = Math.PI;
   scene.add(pip);

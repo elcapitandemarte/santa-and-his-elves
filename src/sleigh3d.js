@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { clay, glow, mesh, put, ball, box, cone, cyl, dotTexture, palette as P } from './clay.js';
 import { makeReindeer, makeSanta, makeElf, animate } from './characters.js';
+import { myElf } from './look.js';
 import { present } from './village.js';
 import { talk, hideTalk, toast, addStars, setPlace, setHint, setAction, showPad, progress, persist } from './ui.js';
 import { sfx, say } from './audio.js';
@@ -213,7 +214,7 @@ export function createSleigh({ reduce }) {
   santa.position.set(0.3, 0.4, 0);
   santa.rotation.y = Math.PI / 2;
   sled.add(santa);
-  const pip = makeElf();
+  const pip = myElf(makeElf());
   pip.scale.setScalar(0.5);
   pip.position.set(-0.6, 0.6, 0.35);
   pip.rotation.y = Math.PI / 2;

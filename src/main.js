@@ -13,6 +13,7 @@ import { createStable } from './stable.js';
 import { createPoseParty } from './pose.js';
 import { createSnowball } from './snowball.js';
 import { onBack } from './native.js';
+import { createShop } from './shop.js';
 import { unlock, startMusic, sfx } from './audio.js';
 import { talk, hideTalk, setPlace, setHint, setAction, runAction, hasAction, showPad, toast, addStars, progress, persist } from './ui.js';
 
@@ -38,7 +39,9 @@ const sleigh = createSleigh({ reduce });
 const stable = createStable({ reduce });
 const pose = createPoseParty({ reduce });
 const snowball = createSnowball({ reduce });
+const shop = createShop({ reduce });
 const stationGames = {
+  shop: { game: shop, exit: [0, 0], face: 0 },
   snowball: { game: snowball, exit: [0, 1.8], face: Math.PI, after: 'What a snowball fight! Come back for a rematch any time, Pip.' },
   workshop: { game: workshop, exit: [0, 1.6], face: Math.PI, after: 'Hooray, the sleigh is packed! Go and tell <b>Santa</b>. He is standing by the big tree.' },
   pose: { game: pose, exit: [1.6, 0], face: Math.PI / 2, after: 'The kids could not stop giggling! You are a posing superstar, Pip.' },
@@ -100,6 +103,7 @@ async function talkTo(npc) {
 const keys = {}, pad = {};
 addEventListener('keydown', (e) => {
   unlock();
+  if (e.target?.tagName === 'INPUT') return; // typing your elf's name
   keys[e.key.toLowerCase()] = 1;
   if (e.key.startsWith('Arrow') || e.key === ' ' || (mode === 'station' && e.key === 'Tab')) e.preventDefault();
   if (mode === 'village' && (e.key === ' ' || e.key === 'Enter') && hasAction() && !talking && document.activeElement?.tagName !== 'BUTTON') runAction();
@@ -278,6 +282,14 @@ function enterVillage() {
   document.body.style.cursor = '';
 }
 
+// The Elf Shop opens from the button by your stars, wherever you are in the village.
+document.getElementById('shopBtn').addEventListener('click', () => {
+  unlock();
+  if (mode !== 'village' || talking) return;
+  stationGames.shop.face = V.pip.rotation.y;
+  enterStation({ id: 'shop', name: 'Elf Shop', open: true, x: V.pip.position.x, z: V.pip.position.z });
+});
+
 // ---------- Boot ----------
 const title = document.getElementById('title'), hud = document.getElementById('hud');
 document.getElementById('play').addEventListener('click', async () => {
@@ -328,17 +340,18 @@ addEventListener('resize', () => {
   stable.resize();
   pose.resize();
   snowball.resize();
+  shop.resize();
 });
 
 // Android back: leave a station first, then the app.
 onBack(() => {
   if (mode !== 'station') return false;
-  document.getElementById('leave').click();
+  document.getElementById(active.game === shop ? 'shopDone' : 'leave').click();
   return true;
 });
 
 // Test hook: ?debug exposes internals for automated play-throughs.
-if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh, stable, pose, snowball };
+if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh, stable, pose, snowball, shop };
 
 frame();
 // Wait for the game font so labels drawn on canvases use it.

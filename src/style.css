@@ -109,6 +109,51 @@ body[data-mode=station] #bubble { margin-bottom: auto; margin-top: 10px; }
 #steer button { border: 0; width: 60px; height: 60px; border-radius: 20px; background: #fff8eecc; color: var(--ink); font-size: 24px; font-weight: 800; box-shadow: 0 5px 0 #0004; touch-action: none; }
 #steer button:active { transform: translateY(3px); box-shadow: 0 2px 0 #0004; }
 
+/* Elf Shop */
+.shopbtn { border: 0; border-radius: 999px; padding: 6px 18px; min-height: 44px; background: #8a4ad8; color: #fff; font-weight: 800; font-size: 19px; box-shadow: 0 4px 0 #4e2388; }
+.shopbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #4e2388; }
+body[data-mode=station] .shopbtn { display: none; }
+#shop { position: fixed; z-index: 6; right: 16px; top: 84px; bottom: 16px; width: min(460px, 46vw); background: var(--cream); color: var(--ink); border-radius: 30px; box-shadow: 0 8px 0 #0005; display: flex; flex-direction: column; overflow: hidden; }
+#shopTabs { display: flex; gap: 6px; padding: 12px 12px 8px; overflow-x: auto; flex: none; scrollbar-width: none; }
+#shopTabs button { flex: none; border: 0; border-radius: 999px; padding: 6px 14px; min-height: 42px; background: #eadfd2; color: var(--ink); font-weight: 800; font-size: 17px; }
+#shopTabs button[aria-selected=true] { background: #8a4ad8; color: #fff; box-shadow: 0 3px 0 #4e2388; }
+#shopGrid { flex: 1; overflow-y: auto; padding: 6px 12px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; align-content: start; }
+#shopGrid .item { position: relative; border: 3px solid transparent; border-radius: 22px; background: #fff; padding: 6px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink); box-shadow: 0 4px 0 #0002; transition: transform .12s; }
+#shopGrid .item:active { transform: scale(.96); }
+#shopGrid .item.sel { border-color: #8a4ad8; }
+#shopGrid .item img { width: 96px; height: 96px; border-radius: 16px; background: radial-gradient(circle at 50% 40%, #fff6fb, #f1dfe9); }
+#shopGrid .item b { font-size: 15px; line-height: 1.1; text-align: center; }
+#shopGrid .tag { font-size: 14px; font-weight: 800; border-radius: 999px; padding: 0 10px; background: #e6f4ec; color: var(--green); }
+#shopGrid .tag.on { background: var(--green); color: #fff; }
+#shopGrid .tag.price { background: #fff1cc; color: #8a5a00; }
+#shopGrid.name { display: block; padding: 10px 18px; }
+#shopGrid.name label { font-weight: 800; font-size: 20px; }
+#shopGrid.name .row { display: flex; gap: 10px; margin: 6px 0 12px; }
+#shopGrid.name input { flex: 1; font: inherit; font-size: 24px; font-weight: 800; color: var(--ink); border: 3px solid #d8c8b8; border-radius: 18px; padding: 4px 14px; background: #fff; user-select: text; -webkit-user-select: text; }
+#shopGrid.name input:focus { outline: none; border-color: #8a4ad8; }
+#shopGrid.name p { margin: 4px 0 8px; font-weight: 700; }
+#shopGrid .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#shopGrid .chips button { border: 0; border-radius: 999px; padding: 6px 16px; min-height: 44px; background: #fff; color: var(--ink); font-weight: 800; font-size: 18px; box-shadow: 0 3px 0 #0002; }
+#shopBuy { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: #fff1cc; font-weight: 700; font-size: 18px; text-align: center; }
+#shopBuy .big { min-height: 52px; padding: 8px 28px; font-size: 22px; }
+#shopDone { position: fixed; z-index: 7; left: 20px; bottom: max(18px, env(safe-area-inset-bottom)); }
+@media (max-aspect-ratio: 21/20) {
+  #shop { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; height: 52vh; }
+  #shopDone { left: auto; right: 16px; bottom: auto; top: 76px; }
+  #shopGrid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  #shopGrid .item img { width: 80px; height: 80px; }
+}
+
+/* A phone held upright: keep the name, shop button and stars on one line each. */
+.shopbtn, #stars { white-space: nowrap; }
+.round { flex: none; }
+@media (max-width: 480px) {
+  #right { gap: 6px; }
+  .shopbtn { padding: 6px 12px; font-size: 16px; }
+  #stars { padding: 6px 12px; font-size: 18px; }
+  .round { width: 44px; height: 44px; }
+}
+
 /* Phones and tablets: the hints are about keys and mice, and the characters already explain each game. */
 @media (hover: none) and (pointer: coarse) { #hint { visibility: hidden; height: 0; } }
 

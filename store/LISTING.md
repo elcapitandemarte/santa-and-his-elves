@@ -17,9 +17,11 @@ Walk around a snowy clay village at the North Pole, meet Santa, Mrs. Claus and t
 • Elf Pose Party: hide in a new spot with a funny new pose each night to make the kids laugh.
 • Snowball Fight: Team Holly against Team Frost. Aim, throw and duck!
 
+Earn stars in every game and spend them in the Elf Shop. Name your elf, then try on hats, suits, face paint and more!
+
 Made for grades 2 to 5, with real puzzles to think about. Characters read their lines out loud on devices with a text-to-speech voice.
 
-For parents: no ads, no purchases, no accounts and no data collection. Plays without an internet connection.
+For parents: no ads, no real-money purchases, no accounts and no data collection. Plays without an internet connection.
 
 **Category:** Game, Puzzle
 **Pictures:** `icon-512.png`, `feature-1024x500.png`, `phone/`, `tablet/` (use the tablet set for both 7-inch and 10-inch)
