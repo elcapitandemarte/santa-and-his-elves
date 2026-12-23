@@ -149,3 +149,4 @@ body[data-mode=station] .shopbtn { display: none; }
 #askIn { flex: 1 1 260px; font: inherit; font-size: 21px; font-weight: 700; color: var(--ink); border: 3px solid #d8c8b8; border-radius: 999px; padding: 6px 18px; min-height: 48px; background: #fff; user-select: text; -webkit-user-select: text; }
 #askIn:focus { outline: none; border-color: var(--green); }
 #choices button[data-ask] { background: #8a4ad8; box-shadow: 0 4px 0 #4e2388; }
+#askNote { flex-basis: 100%; font-size: 15px; font-weight: 600; opacity: .75; }

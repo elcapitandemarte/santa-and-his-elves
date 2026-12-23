@@ -140,7 +140,7 @@ async function askAI(id, question) {
 function askBox(name) {
   talk(name, 'Type your question!');
   const choices = document.getElementById('choices');
-  choices.innerHTML = '<form id="askForm"><input id="askIn" maxlength="200" autocomplete="off" placeholder="Ask me anything..." aria-label="Your question"><button type="submit">Ask</button><button type="button" id="askBack">Back</button></form>';
+  choices.innerHTML = '<form id="askForm"><input id="askIn" maxlength="200" autocomplete="off" placeholder="Ask me anything..." aria-label="Your question"><button type="submit">Ask</button><button type="button" id="askBack">Back</button><small id="askNote">Answers are written by AI. Never share your real name, address or school.</small></form>';
   const input = document.getElementById('askIn');
   setTimeout(() => input.focus(), 50);
   return new Promise((resolve) => {
