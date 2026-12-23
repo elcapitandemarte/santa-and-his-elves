@@ -5,13 +5,11 @@
 // Run: node tools/gen-stable.mjs > src/stable-levels.js
 const NAMES = ['Dasher', 'Dancer', 'Prancer', 'Vixen', 'Comet', 'Cupid', 'Donner', 'Blitzen', 'Rudolph'];
 const CONFIG = [
+  { cap: 2, sizes: [2, 1, 1], want: 3 },
   { cap: 2, sizes: [2, 1, 1], want: 4 },
-  { cap: 2, sizes: [2, 1, 1], want: 7 },
-  { cap: 3, sizes: [2, 2, 1], want: 8 },
-  { cap: 3, sizes: [3, 2, 1], want: 11 },
-  { cap: 3, sizes: [3, 2, 2, 1], want: 13 },
-  { cap: 3, sizes: [3, 3, 1, 1], want: 15 },
-  { cap: 3, sizes: [3, 3, 2, 1], want: 17 }
+  { cap: 3, sizes: [2, 2, 1], want: 5 },
+  { cap: 3, sizes: [2, 2, 1], want: 6 },
+  { cap: 3, sizes: [3, 2, 1], want: 7 }
 ];
 let seed = 20261220;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
