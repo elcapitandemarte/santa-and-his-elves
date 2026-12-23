@@ -14,6 +14,7 @@ import { createPoseParty } from './pose.js';
 import { createSnowball } from './snowball.js';
 import { onBack } from './native.js';
 import { createShop } from './shop.js';
+import { chat } from './chat.js';
 import { unlock, startMusic, sfx } from './audio.js';
 import { talk, hideTalk, setPlace, setHint, setAction, runAction, hasAction, showPad, toast, addStars, progress, persist } from './ui.js';
 
@@ -75,13 +76,13 @@ async function talkTo(npc) {
   sfx.pop();
   if (id === 'frosty') {
     // Frosty always offers a snowball fight.
-    const c = await talk('Frosty', LINES.frosty() + '<br>Hey, do you want to play a <b>snowball fight</b>? Aim at the targets on the other team\'s elves!', ['Yes, snowball fight!', 'Maybe later']);
+    const c = await chat('frosty', 'Frosty', LINES.frosty() + '<br>Hey, do you want to play a <b>snowball fight</b>? Aim at the targets on the other team\'s elves! Or ask me anything.', ['Yes, snowball fight!']);
     hideTalk();
     talking = null;
     if (c === 'Yes, snowball fight!') enterStation({ id: 'snowball', name: 'Snowball Fight', open: true, x: npc.position.x, z: npc.position.z });
     return;
   }
-  await talk(npc.userData.name, LINES[id](), ['Okay!']);
+  await chat(id, npc.userData.name, LINES[id]() + ' <i>Ask me a question!</i>');
   if (id === 'santa' && progress.done.kitchen && !progress.done.santaCookies) {
     progress.done.santaCookies = true;
     persist();
