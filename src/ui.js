@@ -19,8 +19,13 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
  * (our own strings only). Returns a promise for the label of the chosen button,
  * or resolves at once when there are no choices.
  */
+// Your elf can have any name: lines are written with "Pip" and swapped here.
+const named = (s) => String(s).replace(/\bPip\b/g, progress.elfName || 'Pip');
 export function talk(name, text, options = []) {
-  who.textContent = name ? name + ':' : '';
+  text = named(text);
+  const raw = options;
+  options = options.map(named);
+  who.textContent = name ? named(name) + ':' : '';
   line.innerHTML = text;
   choices.innerHTML = options.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join('');
   bubble.classList.add('on');
@@ -30,7 +35,7 @@ export function talk(name, text, options = []) {
     choices.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       unlock();
       sfx.pop();
-      resolve(options[+b.dataset.i]);
+      resolve(raw[+b.dataset.i]);
     }, { once: true }));
     choices.querySelector('button').focus({ preventScroll: true });
   });
@@ -68,7 +73,7 @@ export function renderStars() { starsEl.textContent = `★ ${progress.stars}`; }
 
 let toastTimer = 0;
 export function toast(text, ms = 1600) {
-  toastEl.textContent = text;
+  toastEl.textContent = named(text);
   toastEl.classList.add('on');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms);

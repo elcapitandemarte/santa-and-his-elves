@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { clay, mesh, put, ball, box, cone, cyl, palette as P } from './clay.js';
 import { makeElf, makeSnowman, animate } from './characters.js';
+import { myElf } from './look.js';
 import { talk, hideTalk, toast, addStars, setPlace, setHint, setAction, showPad, progress, persist } from './ui.js';
 import { sfx, say } from './audio.js';
 
@@ -89,7 +90,7 @@ export function createSnowball({ reduce }) {
   const elves = [];
   function addElf(team, x, z, isPip = false) {
     const e = isPip
-      ? makeElf()
+      ? myElf(makeElf())
       : team === 'holly' ? makeElf({ suit: '#3aa56a', hat: P.red }) : makeElf({ suit: P.blue, hat: '#f4f1ff', trim: '#8fc4ff' });
     const target = mesh(new THREE.CircleGeometry(0.3, 32), new THREE.MeshBasicMaterial({ map: tTex }), 0, CHEST, 0.36);
     e.userData.body.add(target);

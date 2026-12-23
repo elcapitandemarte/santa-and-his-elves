@@ -25,6 +25,7 @@
     <div id="top">
       <div id="place"></div>
       <div id="right">
+        <button id="shopBtn" class="shopbtn" aria-label="Elf Shop: dress up your elf">Elf Shop</button>
         <div id="stars" aria-live="polite">★ 0</div>
         <button id="mute" class="round" aria-label="Sound on or off">🔊</button>
       </div>
@@ -67,6 +68,13 @@
       </div>
     </div>
   </div>
+
+  <div id="shop" hidden>
+    <div id="shopTabs" role="tablist" aria-label="Shop sections"></div>
+    <div id="shopGrid"></div>
+    <div id="shopBuy" hidden></div>
+  </div>
+  <button id="shopDone" class="big green" hidden>Done</button>
 
   <div id="toast" aria-live="assertive"></div>
   <script type="module" src="./src/main.js"></script>

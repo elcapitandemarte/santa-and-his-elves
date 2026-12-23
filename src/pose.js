@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { clay, glow, mesh, put, ball, box, cone, cyl, capsule, eye, smile, stripes, dotTexture, palette as P } from './clay.js';
 import { makeElf, animate } from './characters.js';
+import { myElf, elfName } from './look.js';
 import { present } from './village.js';
 import { talk, hideTalk, toast, addStars, setPlace, setHint, setAction, showPad, progress, persist } from './ui.js';
 import { sfx, say } from './audio.js';
@@ -122,7 +123,7 @@ export function createPoseParty({ reduce }) {
     return m;
   });
 
-  const pip = makeElf();
+  const pip = myElf(makeElf());
   pip.scale.setScalar(0.62);
   scene.add(pip);
   const kids = [makeKid(), makeKid({ pj: '#f0a2c4', hair: '#e0b050', skin: '#e8b890' })];
@@ -236,7 +237,7 @@ export function createPoseParty({ reduce }) {
       burst(kids[0].position.clone().add(new THREE.Vector3(0.6, 2.4, 0)), ['#ff6a8a', '#ffd36a', '#7fd0ff'], 24);
       addStars(2);
       toast('★★ The kids are so happy!', 1800);
-      say('Look! Pip is doing a ' + POSES[pose].name + '! Hee hee!');
+      say('Look! ' + elfName() + ' is doing a ' + POSES[pose].name + '! Hee hee!');
       await wait(900);
       await talk('Kids', `"Look, Pip is doing a <b>${POSES[pose].name.toLowerCase()}</b> on the <b>${low(SPOTS[spot].name)}</b>! Hee hee!"`, ['Next night']);
     } else {
