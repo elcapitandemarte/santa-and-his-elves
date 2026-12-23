@@ -13,13 +13,13 @@ const ri = (a, b) => a + Math.floor(rand() * (b - a + 1));
 // number of posts, and the shortest-solution range we want.
 const ONLY = process.argv[2] ? +process.argv[2] : null;
 const SPECS = [
-  { name: 'First load', W: 5, H: 5, zw: 2, zh: 2, pieces: [[2, 1], [2, 1]], posts: [1, 2], moves: [2, 3] },
-  { name: 'Three of a kind', W: 5, H: 5, zw: 3, zh: 2, pieces: [[2, 1], [1, 1], [3, 1]], posts: [2, 3], moves: [3, 5] },
-  { name: 'Big box', W: 6, H: 6, zw: 3, zh: 3, pieces: [[2, 2], [1, 2], [2, 1], [1, 1]], posts: [3, 4], moves: [5, 7] },
-  { name: 'Tight squeeze', W: 6, H: 6, zw: 3, zh: 3, pieces: [[3, 1], [1, 2], [2, 2]], posts: [4, 5], moves: [6, 8] },
-  { name: 'Double decker', W: 6, H: 6, zw: 4, zh: 2, pieces: [[2, 2], [2, 1], [2, 1]], posts: [4, 5], moves: [6, 9] },
-  { name: 'Santa special', W: 7, H: 7, zw: 4, zh: 3, pieces: [[2, 2], [2, 2], [2, 1], [1, 2]], posts: [5, 7], moves: [8, 12], cap: 80000 },
-  { name: 'Blizzard', W: 7, H: 7, zw: 3, zh: 3, pieces: [[2, 2], [1, 2], [2, 1], [1, 1]], posts: [6, 8], moves: [9, 14], cap: 80000 }
+  { name: 'First load', W: 5, H: 5, zw: 2, zh: 2, pieces: [[2, 1], [2, 1]], posts: [1, 1], moves: [2, 2] },
+  { name: 'Three of a kind', W: 5, H: 5, zw: 3, zh: 2, pieces: [[2, 1], [1, 1], [3, 1]], posts: [1, 2], moves: [3, 3] },
+  { name: 'Big box', W: 5, H: 5, zw: 2, zh: 2, pieces: [[2, 1], [1, 1], [1, 1]], posts: [1, 2], moves: [3, 4] },
+  { name: 'Tight squeeze', W: 6, H: 6, zw: 3, zh: 2, pieces: [[3, 1], [2, 1], [1, 1]], posts: [2, 2], moves: [3, 5] },
+  { name: 'Double decker', W: 6, H: 6, zw: 3, zh: 3, pieces: [[2, 2], [1, 2], [2, 1], [1, 1]], posts: [2, 3], moves: [4, 6] },
+  { name: 'Santa special', W: 6, H: 6, zw: 4, zh: 2, pieces: [[2, 2], [2, 1], [2, 1]], posts: [2, 3], moves: [5, 6] },
+  { name: 'Blizzard', W: 6, H: 6, zw: 3, zh: 3, pieces: [[3, 1], [1, 2], [2, 2]], posts: [3, 3], moves: [5, 7] }
 ];
 
 function attempt(spec) {
