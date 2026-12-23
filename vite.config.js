@@ -3,11 +3,24 @@ import { defineConfig } from 'vite';
 // Rudolph and Frosty the Snowman are other companies' trademarks, so the Google
 // Play build (`vite build --mode android`) gives both characters original names.
 const STORE_NAMES = { Rudolph: 'Ruby', Frosty: 'Flurry' };
+// These two answers retell the famous Rudolph and Frosty stories, so the store build says something else.
+const STORE_LINES = [
+  ['and it helps Santa see in fog and snow.', 'and it makes a very cozy <b>night-light</b> in the stable.'],
+  ['The moment they put it on, I came to <b>life</b>!', 'It keeps the <b>snowflakes</b> out of my eyes!']
+];
+const storeLines = (code, id) => {
+  if (!id.endsWith('/src/chat.js')) return code;
+  for (const [from, to] of STORE_LINES) {
+    if (!code.includes(from)) throw new Error(`store-names: line changed in chat.js, update STORE_LINES: ${from}`);
+    code = code.replace(from, to);
+  }
+  return code;
+};
 const rename = (s) => s.replace(/\b(Rudolph|Frosty)\b/g, (n) => STORE_NAMES[n]);
 const storeNames = {
   name: 'store-names',
   enforce: 'pre',
-  transform: (code, id) => (/\/src\/[^/]+\.js$/.test(id) ? { code: rename(code), map: null } : null),
+  transform: (code, id) => (/\/src\/[^/]+\.js$/.test(id) ? { code: rename(storeLines(code, id)), map: null } : null),
   transformIndexHtml: rename
 };
 

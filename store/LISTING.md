@@ -17,6 +17,8 @@ Walk around a snowy clay village at the North Pole, meet Santa, Mrs. Claus and t
 • Elf Pose Party: hide in a new spot with a funny new pose each night to make the kids laugh.
 • Snowball Fight: Team Holly against Team Frost. Aim, throw and duck!
 
+Stop and chat, too. Tap a question to ask Santa how he fits down chimneys, or ask Mrs. Claus for her secret recipe.
+
 Earn stars in every game and spend them in the Elf Shop. Name your elf, then try on hats, suits, face paint and more!
 
 Made for grades 2 to 5, with real puzzles to think about. Characters read their lines out loud on devices with a text-to-speech voice.

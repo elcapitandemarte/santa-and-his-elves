@@ -146,7 +146,7 @@ body[data-mode=station] .shopbtn { display: none; }
 
 /* A phone held upright: keep the name, shop button and stars on one line each. */
 .shopbtn, #stars { white-space: nowrap; }
-.round { flex: none; }
+#right, .shopbtn, #stars, .round { flex: none; }
 @media (max-width: 480px) {
   #right { gap: 6px; }
   .shopbtn { padding: 6px 12px; font-size: 16px; }
