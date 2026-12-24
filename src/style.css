@@ -25,7 +25,7 @@ button:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
 .big:active { transform: translateY(4px); box-shadow: 0 2px 0 #8a1d18; }
 .big.green { background: var(--green); box-shadow: 0 6px 0 #0f4a2d; }
 
-#hud { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); z-index: 5; }
+#hud { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); z-index: 5; }
 #hud button { pointer-events: auto; }
 #top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 #place { font-weight: 800; font-size: clamp(24px, 4vw, 36px); line-height: 1.05; text-shadow: 0 3px 0 #0006; }
@@ -144,6 +144,36 @@ body[data-mode=station] .shopbtn { display: none; }
   #shopGrid .item img { width: 80px; height: 80px; }
 }
 
+/* A phone held upright: keep the name, shop button and stars on one line each. */
+.shopbtn, #stars { white-space: nowrap; }
+#right, .shopbtn, #stars, .round { flex: none; }
+@media (max-width: 480px) {
+  #right { gap: 6px; }
+  .shopbtn { padding: 6px 12px; font-size: 16px; }
+  #stars { padding: 6px 12px; font-size: 18px; }
+  .round { width: 44px; height: 44px; }
+}
+
+/* Phones and tablets: the hints are about keys and mice, and the characters already explain each game. */
+@media (hover: none) and (pointer: coarse) { #hint { visibility: hidden; height: 0; } }
+
+/* A phone held sideways has little height, so everything gets a size smaller. */
+@media (max-height: 500px) {
+  #bubble { font-size: 18px; padding: 10px 20px; max-width: 70vw; }
+  #choices:not(:empty) { margin-top: 8px; }
+  #bottom, #sbar, #tools { gap: 8px; }
+  .big { min-height: 48px; padding: 8px 24px; font-size: 20px; }
+  .pill { padding: 6px 14px; font-size: 16px; }
+  #order, #moves, #kprog, #score { font-size: 16px; padding: 6px 14px; }
+  #steer { gap: 6px; }
+  #steer button { width: 48px; height: 48px; border-radius: 16px; }
+}
+
+#privacy { margin-top: 16px; font-size: 15px; }
+#privacy summary { cursor: pointer; padding: 12px; font-weight: 700; }
+#privacy p { margin: 0; font-size: 15px; text-align: left; }
+.screen { overflow-y: auto; }
+@media (max-height: 500px) { .card { padding: 18px 26px 10px; } .card p { margin-bottom: 12px; font-size: 17px; } #privacy { margin-top: 4px; } }
 /* Ask anything: the text box in the speech bubble */
 #askForm { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; width: 100%; }
 #askIn { flex: 1 1 260px; font: inherit; font-size: 21px; font-weight: 700; color: var(--ink); border: 3px solid #d8c8b8; border-radius: 999px; padding: 6px 18px; min-height: 48px; background: #fff; user-select: text; -webkit-user-select: text; }

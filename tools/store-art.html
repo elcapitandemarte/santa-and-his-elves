@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- Renders the app icon and store banner from the game's own characters. Used by tools/store-art.cjs. -->
+<html><head><meta charset="utf-8"><style>
+body{margin:0;overflow:hidden;background:transparent}canvas{display:block}
+h1{position:absolute;left:44px;top:50%;transform:translateY(-50%);margin:0;width:470px;font:800 84px/.95 "Baloo 2";color:#fff8ee;text-shadow:0 5px 0 #8a1d18}
+</style></head><body><script type="module">
+import * as THREE from 'three';
+import '@fontsource/baloo-2/latin-800.css';
+import { makeElf, makeSanta, makeReindeer } from '/src/characters.js';
+import { ball, clay, mesh } from '/src/clay.js';
+const kind = new URLSearchParams(location.search).get('kind');
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1;
+r.shadowMap.enabled = true;
+document.body.append(r.domElement);
+const s = new THREE.Scene();
+if (kind !== 'foreground') s.background = new THREE.Color('#2c5f9e');
+s.add(new THREE.HemisphereLight('#dfeaff', '#b98a6a', 1.6));
+const sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(3, 6, 6); sun.castShadow = true; s.add(sun);
+const cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.1, 100);
+const elf = makeElf(); s.add(elf);
+const head = new THREE.Vector3(); elf.userData.head.getWorldPosition(head);
+if (kind === 'feature') {
+  elf.position.set(1.0, 0, 1.6); elf.rotation.y = -0.15;
+  const santa = makeSanta(); santa.position.set(2.6, 0, 0); santa.rotation.y = -0.25; s.add(santa);
+  const deer = makeReindeer({ rudolph: true }); deer.position.set(4.6, 0, 0.6); deer.rotation.y = -0.55; deer.userData.nose.material.emissiveIntensity = 0.5; deer.userData.noseLight.intensity = 0.4; s.add(deer);
+  const snow = mesh(new THREE.SphereGeometry(40, 64, 48), clay('#f4f7ff'), 0, -40, 0); snow.receiveShadow = true; s.add(snow);
+  for (let i = 0; i < 90; i++) s.add(mesh(ball(0.03 + (i % 4) * 0.012), clay('#ffffff'), ((i * 7.31) % 16) - 7, (i * 3.77) % 6, -3 + ((i * 1.93) % 4)));
+  cam.position.set(0.7, 2.0, 10.6); cam.lookAt(0.7, 1.55, 0);
+  document.body.insertAdjacentHTML('beforeend', '<h1>Santa and His Elves</h1>');
+} else {
+  elf.rotation.y = -0.12;
+  // Adaptive icons get cropped to a circle, so the foreground is drawn smaller.
+  const d = kind === 'foreground' ? 5.0 : 3.1;
+  cam.position.set(0, head.y + 0.42, d); cam.lookAt(0, head.y + 0.34, 0);
+}
+await document.fonts.load('800 84px "Baloo 2"');
+r.render(s, cam);
+document.title = 'ready';
+</script></body></html>

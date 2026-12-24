@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Santa and His Elves</string>
+    <string name="title_activity_main">Santa and His Elves</string>
+    <string name="package_name">com.elcapitandemarte.santaelves</string>
+    <string name="custom_url_scheme">com.elcapitandemarte.santaelves</string>
+</resources>

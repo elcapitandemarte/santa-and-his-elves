@@ -145,7 +145,7 @@ function addHat(head, style, hat, trim) {
     f.position.set(0, 0.3, 0.3); f.rotation.x = -0.6;
     head.add(f);
   } else if (style === 'antlers') {
-    put(head, mesh(ring(0.37, 0.035, Math.PI), clay('#6b3f24')), 0, 0.02, 0).rotation.y = Math.PI / 2;
+    head.add(mesh(ring(0.37, 0.035, Math.PI), clay('#6b3f24'), 0, 0.02, 0)); // headband, ear to ear
     for (const s of [-1, 1]) {
       const a = new THREE.Group();
       a.position.set(s * 0.2, 0.3, 0);
@@ -180,7 +180,7 @@ function addHat(head, style, hat, trim) {
     leaf.scale.set(1.4, 0.6, 0.4);
     head.add(leaf);
   } else if (style === 'bow') {
-    put(head, mesh(ring(0.37, 0.03, Math.PI), clay(hat)), 0, 0.02, 0).rotation.y = Math.PI / 2;
+    head.add(mesh(ring(0.37, 0.03, Math.PI), clay(hat), 0, 0.02, 0)); // headband, ear to ear
     const bow = new THREE.Group();
     for (const s of [-1, 1]) {
       const l = mesh(ball(0.13), clay(hat), s * 0.13, 0, 0);
