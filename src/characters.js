@@ -372,6 +372,61 @@ export function makeSnowman() {
   return g;
 }
 
+/** Grumble, the grumpy snow goblin: shaggy lavender fur, bushy brows, a frown and a lumpy grey beanie. */
+export function makeGrumble() {
+  const g = new THREE.Group(), body = new THREE.Group();
+  g.add(body);
+  const fur = '#8f7ac8', belly = '#c9bdf0';
+  body.add(mesh(ball(0.55, 2.2), clay(fur), 0, 0.75, 0));
+  put(body, mesh(ball(0.36, 1.5), clay(belly), 0, 0.68, 0.3)).scale.set(1, 1.1, 0.6);
+  // Tufts of fur around the middle
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2;
+    put(body, mesh(cone(0.09, 0.22, 8), clay(fur), Math.sin(a) * 0.52, 0.42, Math.cos(a) * 0.52)).rotation.set(Math.PI, 0, 0);
+  }
+  for (const x of [-0.2, 0.2]) {
+    body.add(mesh(capsule(0.12, 0.12), clay(fur), x, 0.2, 0));
+    put(body, mesh(ball(0.15), clay('#4a3a6a'), x, 0.06, 0.07)).scale.set(1, 0.6, 1.5);
+  }
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(s * 0.5, 0.95, 0);
+    const a = mesh(capsule(0.1, 0.32), clay(fur), s * 0.12, -0.18, 0);
+    a.rotation.z = s * 0.45;
+    arm.add(a);
+    arm.add(mesh(ball(0.13), clay('#5a7ad0'), s * 0.26, -0.42, 0.02)); // blue mittens
+    body.add(arm);
+    arms.push(arm);
+  }
+  const head = new THREE.Group();
+  head.position.y = 1.45;
+  body.add(head);
+  head.add(mesh(ball(0.42, 2), clay(fur)));
+  put(head, mesh(ball(0.26), clay(belly), 0, -0.08, 0.26)).scale.set(1.2, 0.85, 0.7);
+  for (const x of [-0.14, 0.14]) {
+    head.add(eye(x, 0.08, 0.36, 0.065));
+    // Bushy, cross eyebrows slanting down to the middle
+    const brow = mesh(capsule(0.045, 0.14), clay('#4a3a6a'), x, 0.21, 0.37);
+    brow.rotation.z = Math.PI / 2 + (x > 0 ? 0.45 : -0.45);
+    head.add(brow);
+  }
+  head.add(mesh(ball(0.08), clay('#b06ab0'), 0, -0.02, 0.43));
+  const frown = mesh(ring(0.085, 0.02, Math.PI), clay('#3a2050'), 0, -0.2, 0.36);
+  head.add(frown);
+  for (const s of [-1, 1]) {
+    const e = mesh(cone(0.11, 0.3), clay(fur), s * 0.42, 0.12, 0);
+    e.rotation.z = -s * 1.1;
+    head.add(e);
+  }
+  head.add(mesh(new THREE.SphereGeometry(0.4, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), clay('#8a8a96'), 0, 0.12, -0.02));
+  put(head, mesh(ring(0.39, 0.06), clay('#6e6e7a'), 0, 0.14, -0.02)).rotation.x = Math.PI / 2;
+  const pom = mesh(ball(0.1), clay('#6e6e7a'), 0.12, 0.5, -0.06);
+  head.add(pom);
+  g.userData = { body, head, arms, kind: 'grumble' };
+  return g;
+}
+
 /** Gentle idle and walk animation shared by everyone. */
 export function animate(c, t, { moving = false, walkT = 0, reduce = false } = {}) {
   const { body, head, arms, nose, noseLight, rudolph, kind } = c.userData;

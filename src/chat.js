@@ -66,6 +66,15 @@ export const QUESTIONS = {
     { q: 'How many stars do I have?', a: ABOUT_ME.stars },
     { q: 'Do you like my outfit?', a: ABOUT_ME.look }
   ],
+  grumble: [
+    { q: 'Why are you so grumpy?', a: () => 'Too much jingling! Too much singing! Everyone is so <b>cheerful</b> all the time. It makes my fur itch. Hmph!' },
+    { q: 'Why do you block the doors?', a: () => 'Because it is fun to be <b>in the way</b>! ...I mean, because I am grumpy. Yes. That.' },
+    { q: 'Where do you live?', a: () => 'In a chilly little cave behind the hill. No lights, no tinsel, no presents. Just <b>quiet</b>. Hmph.' },
+    { q: 'Do you like anything?', a: () => 'Fine. I like <b>cocoa</b>. With extra marshmallows. Do NOT tell anybody.' },
+    { q: 'Do you want to be friends?', a: () => `F-friends? With ME? Hmph. ...Maybe. A little. Don't make it a big deal, ${elfName()}.` },
+    { q: 'What do you think of my outfit?', a: () => `Too sparkly! Too Christmassy! ...The ${worn('hat')} is not terrible. Hmph.` },
+    { q: 'Do you get presents?', a: () => 'Nobody ever gives me presents. Not that I care. <b>Hmph.</b> (He sniffles a tiny bit.)' }
+  ],
   frosty: [
     { q: 'Do you melt?', a: () => 'Only if it gets warm! At the North Pole it is <b>always snowy</b>, so I am happy all year.' },
     { q: 'What is your favorite game?', a: () => 'A <b>snowball fight</b>, of course! Ask me any time and we will play.' },

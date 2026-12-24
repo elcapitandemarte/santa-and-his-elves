@@ -10,6 +10,7 @@ import { createPoseParty } from './pose.js';
 import { createSnowball } from './snowball.js';
 import { createShop } from './shop.js';
 import { chat } from './chat.js';
+import { createGrumble } from './grumble.js';
 import { unlock, startMusic, sfx } from './audio.js';
 import { talk, hideTalk, setPlace, setHint, setAction, runAction, hasAction, showPad, toast, addStars, progress, persist } from './ui.js';
 
@@ -28,6 +29,7 @@ document.body.append(fade);
 const fadeTo = (o) => new Promise((r) => { fade.style.opacity = o; setTimeout(r, reduce ? 0 : 380); });
 
 const V = buildVillage();
+const grumble = createGrumble(V, { reduce });
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
 const workshop = createWorkshop({ reduce });
 const kitchen = createKitchen({ reduce });
@@ -61,12 +63,42 @@ const LINES = {
     ? 'The whole sleigh packed already? Ho ho ho! You are a <b>natural</b>, Pip!'
     : 'Ho ho ho! Hello, Pip! The toys come first. <b>Tinsel</b> is waiting for you at the workshop.',
   mrs: () => progress.done.kitchen ? 'Those cookies came out <b>beautifully</b>, Pip. You are a natural baker!' : "Santa needs his <b>milk and cookies</b>! Come into my <b>kitchen</b> and help me bake. Step into the glowing circle by my door.",
+  grumble: () => grumble.blockedId() ? 'Hmph!' : "What do YOU want? I'm <b>Grumble</b>. I don't like jingle bells, I don't like tinsel, and I <i>definitely</i> don't like cheerful elves. Hmph.",
   rudolph: () => progress.done.stable ? 'My tummy is full and my nose is glowing! Thank you, Pip!' : "Hi Pip! My nose glows when I'm happy. The team is <b>hungry</b>! Come into the <b>stable</b> and help me feed everyone."
 };
+
+const GRUMPY = [
+  "Hmph! This door is <b>mine</b> now. Nobody goes in. Not you, not anybody!",
+  "Go away! I'm standing here because it annoys everyone. Hmph!",
+  "Too much jingling! Too much baking! I'm <b>blocking</b> this door until it all stops!",
+  "Nope. Not moving. I like it right here, where I'm in the way."
+];
+const SOFTEN = {
+  'Please move?': "Well... since you asked so <b>politely</b>. Hmph. Fine. FINE! I'll go be grumpy somewhere else.",
+  'Tell him a joke': "What do you call a snowman with a six-pack? An abdominal snowman! ...Hee. I mean, HMPH. That was not funny. I'm leaving.",
+  'Wish him Merry Christmas': "M-Merry...? Nobody ever says that to ME. My ears feel warm. Ugh! I have to go. Hmph!"
+};
+async function talkGrumble() {
+  const c = await talk('Grumble', GRUMPY[Math.floor(Math.random() * GRUMPY.length)], Object.keys(SOFTEN));
+  sfx.pop();
+  await talk('Grumble', SOFTEN[c], ['Bye, Grumble!']);
+  grumble.leave();
+  toast('The way is clear!', 1400);
+}
 
 let talking = null;
 async function talkTo(npc) {
   const id = npc.userData.id;
+  if (id === 'grumble') {
+    talking = npc;
+    sfx.pop();
+    if (grumble.blockedId()) await talkGrumble();
+    else await chat('grumble', 'Grumble', LINES.grumble() + ' <i>Ask me something, if you must.</i>');
+    hideTalk();
+    talking = null;
+    nearKey = '';
+    return;
+  }
   talking = npc;
   sfx.pop();
   if (id === 'frosty') {
@@ -183,12 +215,14 @@ function updateVillage(dt, t) {
   animate(pip, t, { moving, walkT, reduce });
 
   // Characters turn to face Pip when close.
+  grumble.update(dt, t, talking === grumble.obj);
   let near = null, nearD = 2.8;
-  for (const n of V.npcs) {
+  for (const n of [...V.npcs, grumble.obj]) {
     const d = n.position.distanceTo(pip.position);
     if (d < nearD) { near = n; nearD = d; }
   }
   for (const n of [...V.npcs, ...V.team]) {
+    if (n === grumble.obj) continue;
     const want = n === near ? Math.atan2(pip.position.x - n.position.x, pip.position.z - n.position.z) : n.userData.rest ?? n.rotation.y;
     let d = want - n.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -202,10 +236,12 @@ function updateVillage(dt, t) {
     s.ring.scale.setScalar(reduce ? 1 : 1 + Math.sin(t * 3) * 0.06);
     if (Math.hypot(pip.position.x - s.x, pip.position.z - s.z) < 1.5) station = s;
   }
-  const key = station ? 's:' + station.id : near ? 'n:' + near.userData.id : '';
+  const blocked = station && grumble.blockedId() === station.id;
+  const key = station ? 's:' + station.id + (blocked ? ':g' : '') : near ? 'n:' + near.userData.id : '';
   if (key !== nearKey && !talking) {
     nearKey = key;
-    if (station) setAction(station.open ? `Go in: ${station.name}` : `${station.name}`, () => enterStation(station));
+    if (blocked) setAction('Grumble is in the way!', () => talkTo(grumble.obj));
+    else if (station) setAction(station.open ? `Go in: ${station.name}` : `${station.name}`, () => enterStation(station));
     else if (near) setAction(`Talk to ${near.userData.name}`, () => talkTo(near));
     else setAction(null);
   }
@@ -320,6 +356,7 @@ function frame() {
       camera.position.set(Math.sin(a) * 22, 11, Math.cos(a) * 22);
       camera.lookAt(0, 1, -2);
       for (const n of [...V.npcs, ...V.team]) animate(n, t, { reduce });
+      grumble.update(dt, t, false);
     } else updateVillage(dt, t);
     renderer.render(V.scene, camera);
   }
@@ -339,7 +376,7 @@ addEventListener('resize', () => {
 });
 
 // Test hook: ?debug exposes internals for automated play-throughs.
-if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh, stable, pose, snowball, shop };
+if (new URLSearchParams(location.search).has('debug')) window.__npole = { V, enterStation, workshop, kitchen, sleigh, stable, pose, snowball, shop, grumble };
 
 frame();
 // Wait for the game font so labels drawn on canvases use it.
